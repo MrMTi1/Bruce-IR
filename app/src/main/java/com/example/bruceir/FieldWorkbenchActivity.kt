@@ -396,9 +396,9 @@ class FieldWorkbenchActivity : AppCompatActivity() {
                     startActivity(Intent(this, BruceWebActivity::class.java))
                 }
             )
-            addSectionTools(root, bruceTools)
+            val bruceContainer = addSectionToolsContainer(root, bruceTools)
             if (mode == AppProfileManager.ProfileMode.FULL || mode == AppProfileManager.ProfileMode.BETA) {
-                addConnectionCard(root)
+                addConnectionCard(bruceContainer)
             }
         }
 
@@ -497,23 +497,31 @@ class FieldWorkbenchActivity : AppCompatActivity() {
         root.addView(sectionTitle)
     }
 
-    private fun addSectionTools(root: LinearLayout, tools: List<Tool>) {
+    private fun addSectionToolsContainer(root: LinearLayout, tools: List<Tool>): LinearLayout {
         val sectionTitleView = root.getChildAt(root.childCount - 1) as TextView
-        val cards = tools.map { addToolCard(root, it) }
+        val cardsContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        val cards = tools.map { addToolCard(cardsContainer, it) }
         val section = SectionViews(sectionTitleView, cards, isExpanded = false)
         sections += section
 
-        section.cards.forEach { it.visibility = View.GONE }
+        section.cards.forEach { it.visibility = View.VISIBLE }
 
         sectionTitleView.setOnClickListener {
             section.isExpanded = !section.isExpanded
             val arrow = if (section.isExpanded) "▼" else "▶"
             val cleanTitle = sectionTitleView.text.toString().replace(Regex("^[▼▶]\\s*"), "")
             sectionTitleView.text = "$arrow  $cleanTitle"
-            section.cards.forEach { card ->
-                card.visibility = if (section.isExpanded) View.VISIBLE else View.GONE
-            }
+            cardsContainer.visibility = if (section.isExpanded) View.VISIBLE else View.GONE
         }
+        root.addView(cardsContainer)
+        return cardsContainer
+    }
+
+    private fun addSectionTools(root: LinearLayout, tools: List<Tool>) {
+        addSectionToolsContainer(root, tools)
     }
 
     private fun addConnectionCard(parent: LinearLayout) {

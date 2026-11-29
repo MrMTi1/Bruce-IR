@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
+import java.io.File
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -28,157 +29,49 @@ import com.google.android.material.card.MaterialCardView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.util.*
 
 class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
-
-    private class CeilingDiagramView(context: Context) : View(context) {
-        var roomLength: Double = 6.0
-        var roomWidth: Double = 4.0
-        var nL: Int = 3
-        var nW: Int = 2
-
-        private val bgPaint = Paint().apply { color = 0xFF141B25.toInt(); style = Paint.Style.FILL }
-        private val borderPaint = Paint().apply { color = 0xFF43C59E.toInt(); style = Paint.Style.STROKE; strokeWidth = 6f }
-        private val gridPaint = Paint().apply { color = 0xFF283545.toInt(); style = Paint.Style.STROKE; strokeWidth = 3f; pathEffect = DashPathEffect(floatArrayOf(10f, 10f), 0f) }
-        private val lampPaint = Paint().apply { color = 0xFFFFD54F.toInt(); style = Paint.Style.FILL }
-        private val textPaint = Paint().apply { color = Color.WHITE; textSize = 24f; isFakeBoldText = true; textAlign = Paint.Align.CENTER }
-        private val tapeTextPaint = Paint().apply { color = 0xFF00E5FF.toInt(); textSize = 19f; isFakeBoldText = true; textAlign = Paint.Align.CENTER }
-        private val spacingTextPaint = Paint().apply { color = 0xFFFF9800.toInt(); textSize = 19f; isFakeBoldText = true; textAlign = Paint.Align.CENTER }
-        private val spacingTextRightPaint = Paint().apply { color = 0xFFFF9800.toInt(); textSize = 19f; isFakeBoldText = true; textAlign = Paint.Align.LEFT }
-        private val dimPaint = Paint().apply { color = 0xFF9EADBD.toInt(); textSize = 20f; textAlign = Paint.Align.CENTER }
-
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-            if (width <= 0 || height <= 0 || roomLength <= 0.0 || roomWidth <= 0.0) return
-
-            val paddingLeft = 80f
-            val paddingTop = 65f
-            val paddingRight = 95f
-            val paddingBottom = 65f
-
-            val availableW = width - (paddingLeft + paddingRight)
-            val availableH = height - (paddingTop + paddingBottom)
-
-            val scale = Math.min(availableW / roomLength.toFloat(), availableH / roomWidth.toFloat())
-            val rectW = (roomLength * scale).toFloat()
-            val rectH = (roomWidth * scale).toFloat()
-
-            val left = paddingLeft + (availableW - rectW) / 2f
-            val top = paddingTop + (availableH - rectH) / 2f
-            val right = left + rectW
-            val bottom = top + rectH
-
-            canvas.drawRect(left, top, right, bottom, bgPaint)
-            canvas.drawRect(left, top, right, bottom, borderPaint)
-
-            val dL_cm = (roomLength * 100.0) / nL
-            val aL_cm = dL_cm / 2.0
-            val dW_cm = (roomWidth * 100.0) / nW
-            val aW_cm = dW_cm / 2.0
-
-            val headerText = String.format(Locale.getDefault(), "Długość L=%.2fm | Szerokość W=%.2fm", roomLength, roomWidth)
-            canvas.drawText(headerText, width / 2f, top - 22f, dimPaint)
-
-            val dL = rectW / nL
-            val aL = dL / 2f
-            val dW = rectH / nW
-            val aW = dW / 2f
-
-            for (i in 0 until nL) {
-                val cx = left + aL + i * dL
-                val tapeCm = aL_cm + i * dL_cm
-                canvas.drawLine(cx, top, cx, bottom, gridPaint)
-                canvas.drawText(String.format(Locale.getDefault(), "▼ %.0fcm", tapeCm), cx, top + 24f, tapeTextPaint)
-            }
-
-            for (j in 0 until nW) {
-                val cy = top + aW + j * dW
-                val tapeCm = aW_cm + j * dW_cm
-                canvas.drawLine(left, cy, right, cy, gridPaint)
-                canvas.drawText(String.format(Locale.getDefault(), "▶ %.0fcm", tapeCm), left + 45f, cy - 8f, tapeTextPaint)
-            }
-
-            for (i in 0..nL) {
-                val segCenterX = when (i) {
-                    0 -> left + aL / 2f
-                    nL -> right - aL / 2f
-                    else -> left + aL + (i - 0.5f) * dL
-                }
-                val segValCm = if (i == 0 || i == nL) aL_cm else dL_cm
-                canvas.drawText(String.format(Locale.getDefault(), "↔%.0f", segValCm), segCenterX, bottom + 25f, spacingTextPaint)
-            }
-
-            for (j in 0..nW) {
-                val segCenterY = when (j) {
-                    0 -> top + aW / 2f
-                    nW -> bottom - aW / 2f
-                    else -> top + aW + (j - 0.5f) * dW
-                }
-                val segValCm = if (j == 0 || j == nW) aW_cm else dW_cm
-                canvas.drawText(String.format(Locale.getDefault(), "↕%.0f", segValCm), right + 10f, segCenterY + 6f, spacingTextRightPaint)
-            }
-
-            var count = 1
-            for (i in 0 until nL) {
-                val cx = left + aL + i * dL
-                for (j in 0 until nW) {
-                    val cy = top + aW + j * dW
-                    canvas.drawCircle(cx, cy, 16f, lampPaint)
-                    canvas.drawText("L$count", cx, cy + 28f, textPaint)
-                    count++
-                }
-            }
-        }
-    }
 
     private lateinit var sensorManager: SensorManager
     private var lightSensor: Sensor? = null
     private lateinit var tvLuxDisplay: TextView
 
-    // Ohm calculator fields
+    // Ohm
+    private lateinit var spinnerOhmType: Spinner
+    private lateinit var etOhmCosPhi: EditText
     private lateinit var etOhmVolt: EditText
     private lateinit var etOhmAmp: EditText
     private lateinit var etOhmRes: EditText
     private lateinit var etOhmPower: EditText
-    private lateinit var spinnerOhmType: Spinner
-    private lateinit var etOhmCosPhi: EditText
     private lateinit var tvOhmResult: TextView
 
-    // Voltage drop fields
+    // Voltage Drop
     private lateinit var etDropCurrent: EditText
     private lateinit var etDropLength: EditText
     private lateinit var etDropArea: EditText
     private lateinit var tvDropResult: TextView
 
-    // Breaker Options (Type B, C, D)
-    private val breakerOptionsFull = listOf(
-        "B6 (Max Zs: 7.67Ω)", "B10 (Max Zs: 4.60Ω)", "B16 (Max Zs: 2.87Ω)", "B20 (Max Zs: 2.30Ω)", "B25 (Max Zs: 1.84Ω)", "B32 (Max Zs: 1.44Ω)", "B40 (Max Zs: 1.15Ω)", "B50 (Max Zs: 0.92Ω)", "B63 (Max Zs: 0.73Ω)",
-        "C6 (Max Zs: 3.83Ω)", "C10 (Max Zs: 2.30Ω)", "C16 (Max Zs: 1.44Ω)", "C20 (Max Zs: 1.15Ω)", "C25 (Max Zs: 0.92Ω)", "C32 (Max Zs: 0.72Ω)", "C40 (Max Zs: 0.58Ω)", "C50 (Max Zs: 0.46Ω)", "C63 (Max Zs: 0.37Ω)",
-        "D6 (Max Zs: 1.92Ω)", "D10 (Max Zs: 1.15Ω)", "D16 (Max Zs: 0.72Ω)", "D20 (Max Zs: 0.58Ω)", "D25 (Max Zs: 0.46Ω)", "D32 (Max Zs: 0.36Ω)", "D40 (Max Zs: 0.29Ω)", "D50 (Max Zs: 0.23Ω)", "D63 (Max Zs: 0.18Ω)"
-    )
-    private val maxZsValuesFull = listOf(
-        7.67, 4.60, 2.87, 2.30, 1.84, 1.44, 1.15, 0.92, 0.73,
-        3.83, 2.30, 1.44, 1.15, 0.92, 0.72, 0.58, 0.46, 0.37,
-        1.92, 1.15, 0.72, 0.58, 0.46, 0.36, 0.29, 0.23, 0.18
-    )
-
-    // IPZ fields
+    // IPZ & Breaker
     private lateinit var etIpzVoltage: EditText
     private lateinit var etIpzZs: EditText
     private lateinit var spinnerBreaker: Spinner
     private lateinit var tvIpzResult: TextView
 
-    // Load & Breaker sizing fields
+    // Load
     private lateinit var etLoadPower: EditText
     private lateinit var spinnerPhase: Spinner
     private lateinit var etLoadCosPhi: EditText
     private lateinit var tvLoadResult: TextView
 
-    // Fixture Layout Installer fields
+    // Cable Sizing
+    private lateinit var etCableCurrent: EditText
+    private lateinit var etCableLength: EditText
+    private lateinit var spinnerCableMat: Spinner
+    private lateinit var spinnerCablePhase: Spinner
+    private lateinit var tvCableResult: TextView
+
+    // Lighting Installer
     private lateinit var etLightLength: EditText
     private lateinit var etLightWidth: EditText
     private lateinit var etLightCount: EditText
@@ -186,29 +79,53 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var tvLightResult: TextView
     private lateinit var diagramContainer: FrameLayout
 
-    // Scale calculator fields
+    // Scale Calculator
     private lateinit var spinnerScale: Spinner
     private lateinit var etScaleCustom: EditText
     private lateinit var etScalePaperCm: EditText
     private lateinit var etScaleRealMeters: EditText
     private lateinit var tvScaleResult: TextView
 
-    // Cable Sizing fields
-    private lateinit var etCableCurrent: EditText
-    private lateinit var etCableLength: EditText
-    private lateinit var spinnerCableMat: Spinner
-    private lateinit var spinnerCablePhase: Spinner
-    private lateinit var tvCableResult: TextView
+    private val breakerOptionsFull = listOf(
+        "B6 (Ia = 30A, Max Zs = 7.67 Ω)",
+        "B10 (Ia = 50A, Max Zs = 4.60 Ω)",
+        "B16 (Ia = 80A, Max Zs = 2.87 Ω)",
+        "B20 (Ia = 100A, Max Zs = 2.30 Ω)",
+        "B25 (Ia = 125A, Max Zs = 1.84 Ω)",
+        "B32 (Ia = 160A, Max Zs = 1.44 Ω)",
+        "B40 (Ia = 200A, Max Zs = 1.15 Ω)",
+        "B50 (Ia = 250A, Max Zs = 0.92 Ω)",
+        "B63 (Ia = 315A, Max Zs = 0.73 Ω)",
+        "C6 (Ia = 60A, Max Zs = 3.83 Ω)",
+        "C10 (Ia = 100A, Max Zs = 2.30 Ω)",
+        "C16 (Ia = 160A, Max Zs = 1.44 Ω)",
+        "C20 (Ia = 200A, Max Zs = 1.15 Ω)",
+        "C25 (Ia = 250A, Max Zs = 0.92 Ω)",
+        "C32 (Ia = 320A, Max Zs = 0.72 Ω)",
+        "C40 (Ia = 400A, Max Zs = 0.58 Ω)",
+        "C50 (Ia = 500A, Max Zs = 0.46 Ω)",
+        "C63 (Ia = 630A, Max Zs = 0.36 Ω)",
+        "D6 (Ia = 120A, Max Zs = 1.92 Ω)",
+        "D10 (Ia = 200A, Max Zs = 1.15 Ω)",
+        "D16 (Ia = 320A, Max Zs = 0.72 Ω)",
+        "D20 (Ia = 400A, Max Zs = 0.58 Ω)",
+        "D25 (Ia = 500A, Max Zs = 0.46 Ω)",
+        "D32 (Ia = 640A, Max Zs = 0.36 Ω)",
+        "D40 (Ia = 800A, Max Zs = 0.29 Ω)",
+        "D50 (Ia = 1000A, Max Zs = 0.23 Ω)",
+        "D63 (Ia = 1260A, Max Zs = 0.18 Ω)"
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!AppProfileManager.guardModule(this, AppProfileManager.ModuleGroup.ELECTRICIAN)) return
         window.statusBarColor = Color.rgb(7, 10, 15)
         window.navigationBarColor = Color.rgb(7, 10, 15)
-        buildScreen()
 
-        sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         lightSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)
+
+        buildScreen()
     }
 
     override fun onResume() {
@@ -279,13 +196,11 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
         inspectorLayout.addView(text("📋 Tryb Pomiarowca (Protokół Zs)", 16f, 0xFF43C59E.toInt(), true).apply { setPadding(0, 0, 0, dp(4)) })
         inspectorLayout.addView(text("Automatyczna numeracja obwodów, niezależny dobór zabezpieczeń, weryfikacja Pozytyw/Negatyw i zapis do pliku CSV.", 12f, 0xFF9EADBD.toInt()))
         inspectorCard.addView(inspectorLayout)
-        root.addView(inspectorCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
-        // 1. FIXTURE LAYOUT FOR INSTALLER (MOVED TO TOP!)
+        // 1. FIXTURE LAYOUT CARD
         val lightCard = card()
         val lightLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         lightLayout.addView(text("💡 Rozmieszczenie Opraw dla Montera (w cm)", 16f, Color.WHITE, true).apply { setPadding(0, 0, 0, dp(8)) })
-
         etLightLength = inputField("Długość pomieszczenia L (m) [np. 6.0]")
         etLightWidth = inputField("Szerokość pomieszczenia W (m) [np. 4.0]")
         etLightCount = inputField("Liczba opraw (szt.) [np. 6]")
@@ -293,12 +208,10 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
             adapter = ArrayAdapter(this@ElectricianWorkbenchActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Siatka / Prostokąt (Rzędy × Kolumny)", "W Jednej Linii (1 Rząd wzdłuż L)"))
             setBackgroundResource(R.drawable.button_glass_bg)
         }
-
         lightLayout.addView(etLightLength, verticalParams(dp(4)))
         lightLayout.addView(etLightWidth, verticalParams(dp(4)))
         lightLayout.addView(etLightCount, verticalParams(dp(4)))
         lightLayout.addView(spinnerLightLayout, verticalParams(dp(6)))
-
         val btnCalcLight = MaterialButton(this).apply {
             text = "Oblicz Rozstaw i Rysuj Rzut (cm)"
             setBackgroundColor(0xFF43C59E.toInt())
@@ -306,7 +219,6 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
             setOnClickListener { calculateLightingInstaller() }
         }
         lightLayout.addView(btnCalcLight, verticalParams(dp(8)))
-
         val btnSaveDiagramPng = MaterialButton(this).apply {
             text = "🖼️ Zapisz Rzut 2D do Pliku (PNG)"
             setBackgroundColor(0xFF283545.toInt())
@@ -314,22 +226,13 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
             setOnClickListener { saveDiagramAsPng() }
         }
         lightLayout.addView(btnSaveDiagramPng, verticalParams(dp(6)))
-
         tvLightResult = text("Wynik: Wpisz dane", 13f, 0xFF9EADBD.toInt()).apply { setPadding(0, dp(6), 0, 0) }
         lightLayout.addView(tvLightResult)
-
-        diagramContainer = FrameLayout(this).apply {
-            visibility = View.GONE
-        }
+        diagramContainer = FrameLayout(this).apply { visibility = View.GONE }
         lightLayout.addView(diagramContainer, LinearLayout.LayoutParams(-1, dp(260)).apply { topMargin = dp(10) })
-
         lightCard.addView(lightLayout)
-        root.addView(lightCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
-        // 2. BUSBAR / TRACK LAYOUT CALCULATOR CARD (MOVED TO TOP!)
-        root.addView(buildBusbarCard(), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-
-        // 3. LUX METER CARD
+        // 2. LUX METER CARD
         val luxCard = card()
         val luxLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         luxLayout.addView(text("☀️ ${getString(R.string.elec_lux_title)}", 16f, Color.WHITE, true).apply { setPadding(0, 0, 0, dp(6)) })
@@ -339,17 +242,14 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
         }
         luxLayout.addView(tvLuxDisplay)
         luxCard.addView(luxLayout)
-        root.addView(luxCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
-        // 4. OHM'S LAW & POWER CALCULATOR (DC & AC)
+        // 3. OHM'S LAW CARD
         val ohmCard = card()
         val ohmLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ohmLayout.addView(text("⚡ ${getString(R.string.elec_ohm_title)}", 16f, Color.WHITE, true).apply { setPadding(0, 0, 0, dp(8)) })
-
         etOhmCosPhi = inputField("Współczynnik mocy cosφ [np. 0.95]")
         etOhmCosPhi.setText("1.0")
         etOhmCosPhi.isEnabled = false
-
         spinnerOhmType = Spinner(this).apply {
             adapter = ArrayAdapter(this@ElectricianWorkbenchActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Prąd Stały (DC, cosφ = 1.0)", "Prąd Zmienny (AC 1-Faza)"))
             setBackgroundResource(R.drawable.button_glass_bg)
@@ -366,12 +266,10 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
                 override fun onNothingSelected(parent: AdapterView<*>?) {}
             }
         }
-
         etOhmVolt = inputField("Napięcie (V) [np. 230]")
         etOhmAmp = inputField("Prąd (A) [np. 10]")
         etOhmRes = inputField("Rezystancja (Ω)")
         etOhmPower = inputField("Moc (W)")
-
         ohmLayout.addView(spinnerOhmType, verticalParams(dp(4)))
         ohmLayout.addView(etOhmCosPhi, verticalParams(dp(4)))
         ohmLayout.addView(label("Wpisz dowolne 2 wartości:"))
@@ -379,7 +277,6 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
         ohmLayout.addView(etOhmAmp, verticalParams(dp(4)))
         ohmLayout.addView(etOhmRes, verticalParams(dp(4)))
         ohmLayout.addView(etOhmPower, verticalParams(dp(4)))
-
         val btnCalcOhm = MaterialButton(this).apply {
             text = getString(R.string.elec_calc_ohm)
             setBackgroundColor(0xFF43C59E.toInt())
@@ -387,21 +284,17 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
             setOnClickListener { calculateOhm() }
         }
         ohmLayout.addView(btnCalcOhm, verticalParams(dp(8)))
-
         tvOhmResult = text("Wynik: Wpisz dane", 13f, 0xFF9EADBD.toInt()).apply { setPadding(0, dp(6), 0, 0) }
         ohmLayout.addView(tvOhmResult)
         ohmCard.addView(ohmLayout)
-        root.addView(ohmCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
-        // 5. SCALE CALCULATOR (PLAN SCALE 1:50, 1:100...)
+        // 4. SCALE CALCULATOR CARD
         val scaleCard = card()
         val scaleLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scaleLayout.addView(text("📐 Kalkulator Skali Rysunku / Planu (1:50, 1:100)", 16f, Color.WHITE, true).apply { setPadding(0, 0, 0, dp(8)) })
-
         etScaleCustom = inputField("Skala własna 1:X [np. 75]").apply { isEnabled = false }
         etScalePaperCm = inputField("Wymiar na planie (cm) [np. 4.5]")
         etScaleRealMeters = inputField("Wymiar w terenie (m) [np. 2.25]")
-
         val scaleWatcher = object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -409,11 +302,9 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
             }
             override fun afterTextChanged(s: android.text.Editable?) {}
         }
-
         etScaleCustom.addTextChangedListener(scaleWatcher)
         etScalePaperCm.addTextChangedListener(scaleWatcher)
         etScaleRealMeters.addTextChangedListener(scaleWatcher)
-
         spinnerScale = Spinner(this).apply {
             adapter = ArrayAdapter(this@ElectricianWorkbenchActivity, android.R.layout.simple_spinner_dropdown_item, listOf("1:50 (Plany instalacji)", "1:100 (Rzuty budynków)", "1:20 (Detale / Rozdzielnice)", "1:25", "1:200 (Zagospodarowanie terenu)", "1:500 (Działka / Przyłącza)", "1:1 (Skala rzeczywista)", "Własna skala (1:X)"))
             setBackgroundResource(R.drawable.button_glass_bg)
@@ -425,23 +316,19 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
                 override fun onNothingSelected(parent: AdapterView<*>?) {}
             }
         }
-
         scaleLayout.addView(spinnerScale, verticalParams(dp(4)))
         scaleLayout.addView(etScaleCustom, verticalParams(dp(4)))
         scaleLayout.addView(label("Wpisz wymiar z linijki (cm) LUB wymiar z terenu (m):"))
         scaleLayout.addView(etScalePaperCm, verticalParams(dp(4)))
         scaleLayout.addView(etScaleRealMeters, verticalParams(dp(4)))
-
         tvScaleResult = text("Wynik: Wpisz dane", 13f, 0xFF9EADBD.toInt()).apply { setPadding(0, dp(6), 0, 0) }
         scaleLayout.addView(tvScaleResult)
         scaleCard.addView(scaleLayout)
-        root.addView(scaleCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
-        // 6. CABLE SIZING (DOBÓR PRZEWODU)
+        // 5. CABLE SIZING CARD
         val cableCard = card()
         val cableLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         cableLayout.addView(text("🔌 Dobór Przekroju Przewodu (Sizing)", 16f, Color.WHITE, true).apply { setPadding(0, 0, 0, dp(8)) })
-
         etCableCurrent = inputField("Prąd obciążenia Ib (A) [np. 16]")
         etCableLength = inputField("Długość trasy L (m) [np. 25]")
         spinnerCableMat = Spinner(this).apply {
@@ -452,12 +339,10 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
             adapter = ArrayAdapter(this@ElectricianWorkbenchActivity, android.R.layout.simple_spinner_dropdown_item, listOf("1-Faza (230V)", "3-Fazy (400V)"))
             setBackgroundResource(R.drawable.button_glass_bg)
         }
-
         cableLayout.addView(etCableCurrent, verticalParams(dp(4)))
         cableLayout.addView(etCableLength, verticalParams(dp(4)))
         cableLayout.addView(spinnerCableMat, verticalParams(dp(6)))
         cableLayout.addView(spinnerCablePhase, verticalParams(dp(6)))
-
         val btnCalcCable = MaterialButton(this).apply {
             text = "Dobierz Przekrój Przewodu"
             setBackgroundColor(0xFF43C59E.toInt())
@@ -465,25 +350,20 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
             setOnClickListener { calculateCableSizing() }
         }
         cableLayout.addView(btnCalcCable, verticalParams(dp(8)))
-
         tvCableResult = text("Wynik: Wpisz dane", 13f, 0xFF9EADBD.toInt()).apply { setPadding(0, dp(6), 0, 0) }
         cableLayout.addView(tvCableResult)
         cableCard.addView(cableLayout)
-        root.addView(cableCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
-        // 7. VOLTAGE DROP CALCULATOR
+        // 6. VOLTAGE DROP CARD
         val dropCard = card()
         val dropLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         dropLayout.addView(text("📉 ${getString(R.string.elec_drop_title)}", 16f, Color.WHITE, true).apply { setPadding(0, 0, 0, dp(8)) })
-
         etDropCurrent = inputField("Prąd obciążenia (A) [np. 16]")
         etDropLength = inputField("Długość przewodu (m) [np. 25]")
         etDropArea = inputField("Przekrój przewodu (mm²) [np. 2.5]")
-
         dropLayout.addView(etDropCurrent, verticalParams(dp(4)))
         dropLayout.addView(etDropLength, verticalParams(dp(4)))
         dropLayout.addView(etDropArea, verticalParams(dp(4)))
-
         val btnCalcDrop = MaterialButton(this).apply {
             text = getString(R.string.elec_calc_drop)
             setBackgroundColor(0xFF43C59E.toInt())
@@ -491,29 +371,23 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
             setOnClickListener { calculateVoltageDrop() }
         }
         dropLayout.addView(btnCalcDrop, verticalParams(dp(8)))
-
         tvDropResult = text("Wynik: Wpisz dane", 13f, 0xFF9EADBD.toInt()).apply { setPadding(0, dp(6), 0, 0) }
         dropLayout.addView(tvDropResult)
         dropCard.addView(dropLayout)
-        root.addView(dropCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
-        // 8. IPZ & PROTECTION VERIFICATION
+        // 7. IPZ & BREAKER CARD
         val ipzCard = card()
         val ipzLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ipzLayout.addView(text("🛡️ ${getString(R.string.elec_ipz_title)}", 16f, Color.WHITE, true).apply { setPadding(0, 0, 0, dp(8)) })
-
         etIpzVoltage = inputField("Napięcie fazowe U0 (V) [np. 230]")
         etIpzZs = inputField("Zmierzona impedancja pętli Zs (Ω) [np. 1.2]")
-
         spinnerBreaker = Spinner(this).apply {
             adapter = ArrayAdapter(this@ElectricianWorkbenchActivity, android.R.layout.simple_spinner_dropdown_item, breakerOptionsFull)
             setBackgroundResource(R.drawable.button_glass_bg)
         }
-
         ipzLayout.addView(etIpzVoltage, verticalParams(dp(4)))
         ipzLayout.addView(etIpzZs, verticalParams(dp(4)))
         ipzLayout.addView(spinnerBreaker, verticalParams(dp(6)))
-
         val btnVerifyIpz = MaterialButton(this).apply {
             text = getString(R.string.elec_verify_ipz)
             setBackgroundColor(0xFF43C59E.toInt())
@@ -521,17 +395,14 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
             setOnClickListener { verifyIpz() }
         }
         ipzLayout.addView(btnVerifyIpz, verticalParams(dp(8)))
-
         tvIpzResult = text("Wynik: Wpisz dane", 13f, 0xFF9EADBD.toInt()).apply { setPadding(0, dp(6), 0, 0) }
         ipzLayout.addView(tvIpzResult)
         ipzCard.addView(ipzLayout)
-        root.addView(ipzCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
-        // 9. LOAD CURRENT & BREAKER SIZING
+        // 8. LOAD CURRENT CARD
         val loadCard = card()
         val loadLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         loadLayout.addView(text("🔌 ${getString(R.string.elec_load_title)}", 16f, Color.WHITE, true).apply { setPadding(0, 0, 0, dp(8)) })
-
         etLoadPower = inputField("Moc urządzenia (W) [np. 2500]")
         spinnerPhase = Spinner(this).apply {
             adapter = ArrayAdapter(this@ElectricianWorkbenchActivity, android.R.layout.simple_spinner_dropdown_item, listOf("1-Faza (230V)", "3-Fazy (400V)"))
@@ -539,11 +410,9 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
         }
         etLoadCosPhi = inputField("Współczynnik mocy cosφ [np. 0.95]")
         etLoadCosPhi.setText("0.95")
-
         loadLayout.addView(etLoadPower, verticalParams(dp(4)))
         loadLayout.addView(spinnerPhase, verticalParams(dp(6)))
         loadLayout.addView(etLoadCosPhi, verticalParams(dp(6)))
-
         val btnCalcLoad = MaterialButton(this).apply {
             text = getString(R.string.elec_calc_load)
             setBackgroundColor(0xFF43C59E.toInt())
@@ -551,14 +420,43 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
             setOnClickListener { calculateLoadAndBreaker() }
         }
         loadLayout.addView(btnCalcLoad, verticalParams(dp(8)))
-
         tvLoadResult = text("Wynik: Wpisz dane", 13f, 0xFF9EADBD.toInt()).apply { setPadding(0, dp(6), 0, 0) }
         loadLayout.addView(tvLoadResult)
         loadCard.addView(loadLayout)
-        root.addView(loadCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
-        root.addView(buildLuxCalculatorCard(), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-        root.addView(buildRj45Card(), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        val luxCalcCard = buildLuxCalculatorCard()
+        val busbarCard = buildBusbarCard()
+        val rj45Card = buildRj45Card()
+
+        // ADD COLLAPSIBLE SECTIONS TO ROOT
+        addElecSection(root, "🛡️ OCHRONA PRZECIWPORAŻENIOWA & IPZ (Zabezpieczenia B/C/D & Zs)", listOf(inspectorCard, ipzCard, loadCard, ohmCard))
+        addElecSection(root, "🔌 PRZEWODY, SPADKI NAPIĘCIA & SKRĘTKA LAN", listOf(cableCard, dropCard, rj45Card))
+        addElecSection(root, "💡 OŚWIETLENIE, LUXY, OPRAWY & SKALA", listOf(lightCard, busbarCard, luxCard, luxCalcCard, scaleCard))
+    }
+
+    private fun addElecSection(root: LinearLayout, title: String, cards: List<View>) {
+        val sectionHeader = text("▶  $title", 13f, 0xFF43C59E.toInt(), true).apply {
+            setPadding(dp(4), dp(16), dp(4), dp(8))
+        }
+        val cardsContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        cards.forEach { card ->
+            cardsContainer.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        }
+
+        var isExpanded = false
+        sectionHeader.setOnClickListener {
+            isExpanded = !isExpanded
+            val arrow = if (isExpanded) "▼" else "▶"
+            val cleanTitle = sectionHeader.text.toString().replace(Regex("^[▼▶]\\s*"), "")
+            sectionHeader.text = "$arrow  $cleanTitle"
+            cardsContainer.visibility = if (isExpanded) View.VISIBLE else View.GONE
+        }
+
+        root.addView(sectionHeader)
+        root.addView(cardsContainer)
     }
 
     private fun buildLuxCalculatorCard(): MaterialCardView {
@@ -653,7 +551,6 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
                 val lampWatts = if (isByLumens) inputVal / efficacy else inputVal
 
                 if (spinnerCalcMode.selectedItemPosition == 0) {
-                    // MODE 1: Target Lux -> Required Lamps
                     val targetLux = when (spinnerTargetLux.selectedItemPosition) {
                         0 -> 500.0
                         1 -> 300.0
@@ -666,12 +563,11 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
                     val totalWattage = requiredLampsCount * lampWatts
 
                     tvLuxResult.text = String.format(
-                        java.util.Locale.getDefault(),
+                        Locale.getDefault(),
                         "Powierzchnia: %.1f m² | Wymagane Lumeny: %.0f lm\nPotrzeba lamp: %d szt. (Łączna moc: %.0f W)",
                         area, totalLumensNeeded, requiredLampsCount, totalWattage
                     )
                 } else {
-                    // MODE 2: Inverse Calculator (Lamp count + specs -> Calculated Luxes)
                     val count = etLampCount.text.toString().toIntOrNull() ?: 4
                     val totalLumens = count * lampLumens
                     val estimatedLux = (totalLumens * 0.65 * 0.8) / area
@@ -684,7 +580,7 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
                     }
 
                     tvLuxResult.text = String.format(
-                        java.util.Locale.getDefault(),
+                        Locale.getDefault(),
                         "Powierzchnia: %.1f m² | Osiągalne natężenie: %.0f lx\nOcena: %s (Łącznie: %.0f lm, %.0f W)",
                         area, estimatedLux, normEval, totalLumens, count * lampWatts
                     )
@@ -709,10 +605,45 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
         return luxCard
     }
 
+    private fun buildBusbarCard(): MaterialCardView {
+        val busbarCard = card()
+        val busbarLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        busbarLayout.addView(text("📏 Rozmierzanie Szynoprzewodów / Linii", 16f, Color.WHITE, true).apply { setPadding(0, 0, 0, dp(8)) })
+
+        val etBusbarLength = inputField("Długość trasy L (m) [np. 4.0]")
+        val etBusbarCount = inputField("Liczba uchwytów/wieszaków (szt.) [np. 5]")
+        val tvBusbarResult = text("Wynik: Wpisz dane", 13f, 0xFF9EADBD.toInt()).apply { setPadding(0, dp(6), 0, 0) }
+
+        val btnCalcBusbar = MaterialButton(this).apply {
+            text = "Oblicz Rozstaw Uchwytów"
+            setBackgroundColor(0xFF43C59E.toInt())
+            setTextColor(Color.BLACK)
+            setOnClickListener {
+                val l = etBusbarLength.text.toString().toDoubleOrNull() ?: 4.0
+                val n = etBusbarCount.text.toString().toIntOrNull() ?: 5
+                if (n < 2) {
+                    tvBusbarResult.text = "Liczba uchwytów musi wynosić min. 2!"
+                    return@setOnClickListener
+                }
+                val pitch = (l * 100.0) / (n - 1)
+                tvBusbarResult.text = String.format(Locale.getDefault(), "Rozstaw między uchwytami: %.1f cm (Co %.2f m)", pitch, pitch / 100.0)
+                tvBusbarResult.setTextColor(0xFF43C59E.toInt())
+            }
+        }
+
+        busbarLayout.addView(etBusbarLength, verticalParams(dp(4)))
+        busbarLayout.addView(etBusbarCount, verticalParams(dp(4)))
+        busbarLayout.addView(btnCalcBusbar, verticalParams(dp(8)))
+        busbarLayout.addView(tvBusbarResult)
+
+        busbarCard.addView(busbarLayout)
+        return busbarCard
+    }
+
     private fun buildRj45Card(): MaterialCardView {
         val rj45Card = card()
         val rj45Layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        
+
         val titleText = text("🔌 Opis Wtyczki RJ45 (Standard T568B - Krok po Kroku)", 16f, Color.WHITE, true).apply {
             setPadding(0, 0, 0, dp(4))
             setOnClickListener { showRj45ImageDialog() }
@@ -800,7 +731,7 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
             .setPositiveButton("Otwórz w przeglądarce") { _, _ ->
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(imageUrl)))
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     Toast.makeText(this, "Nie można otworzyć przeglądarki", Toast.LENGTH_SHORT).show()
                 }
             }
@@ -815,7 +746,7 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
                 conn.connectTimeout = 10000
                 conn.readTimeout = 10000
                 conn.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 null
             }
             withContext(Dispatchers.Main) {
@@ -830,165 +761,231 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
         }
     }
 
-    private fun buildBusbarCard(): MaterialCardView {
-        val busbarCard = card()
-        val busbarLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        busbarLayout.addView(text("📏 Rozmierzanie Szynoprzewodów / Linii", 16f, Color.WHITE, true).apply { setPadding(0, 0, 0, dp(8)) })
+    private fun calculateLightingInstaller() {
+        val l = etLightLength.text.toString().toDoubleOrNull() ?: 6.0
+        val w = etLightWidth.text.toString().toDoubleOrNull() ?: 4.0
+        val count = etLightCount.text.toString().toIntOrNull() ?: 6
+        val isSingleLine = spinnerLightLayout.selectedItemPosition == 1
 
-        val etBusbarLength = inputField("Długość trasy L (m) [np. 4.0]")
-
-        val spinnerMode = Spinner(this).apply {
-            adapter = ArrayAdapter(this@ElectricianWorkbenchActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Tryb 1: Podaj liczbę punktów (oblicz odstęp)", "Tryb 2: Podaj żądany odstęp (oblicz liczbę punktów)"))
-            setBackgroundResource(R.drawable.button_glass_bg)
+        if (count <= 0) {
+            tvLightResult.text = "Liczba opraw musi być większa od 0!"
+            return
         }
 
-        val etBusbarCount = inputField("Liczba punktów / zawieszeń (szt.) [np. 4]")
-        val etBusbarSpacing = inputField("Żądany odstęp / skok (cm) [np. 100.0]").apply { visibility = View.GONE }
+        val resultText: String
+        val rows: Int
+        val cols: Int
 
-        val etEdgeStart = inputField("Od startu (cm) [np. 15]")
-        etEdgeStart.setText("15")
-        val etEdgeEnd = inputField("Od końca (cm) [np. 15]")
-        etEdgeEnd.setText("15")
+        if (isSingleLine) {
+            rows = 1
+            cols = count
+            val spacingL = (l * 100.0) / count
+            val edgeL = spacingL / 2.0
+            resultText = String.format(Locale.getDefault(),
+                "1 Rząd z %d oprawami:\n• Od krawędzi ściany do 1. oprawy: %.1f cm\n• Odległość między oprawami: %.1f cm",
+                count, edgeL, spacingL)
+        } else {
+            cols = Math.ceil(Math.sqrt(count.toDouble())).toInt().coerceAtLeast(1)
+            rows = Math.ceil(count.toDouble() / cols).toInt().coerceAtLeast(1)
 
-        spinnerMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (position == 0) {
-                    etBusbarCount.visibility = View.VISIBLE
-                    etBusbarSpacing.visibility = View.GONE
-                } else {
-                    etBusbarCount.visibility = View.GONE
-                    etBusbarSpacing.visibility = View.VISIBLE
+            val spacingL = (l * 100.0) / cols
+            val edgeL = spacingL / 2.0
+            val spacingW = (w * 100.0) / rows
+            val edgeW = spacingW / 2.0
+
+            resultText = String.format(Locale.getDefault(),
+                "Siatka %d Rzędów × %d Kolumn (%d opraw):\n• Osie wzdłuż L (%m): Brzeg %.1f cm | Rozstaw %.1f cm\n• Osie wzdłuż W (%m): Brzeg %.1f cm | Rozstaw %.1f cm",
+                rows, cols, count, l, edgeL, spacingL, w, edgeW, spacingW)
+        }
+
+        tvLightResult.text = resultText
+        tvLightResult.setTextColor(0xFF43C59E.toInt())
+
+        diagramContainer.removeAllViews()
+        val diagramView = CeilingDiagramView(this).apply {
+            roomLength = l
+            roomWidth = w
+            nL = cols
+            nW = rows
+        }
+        diagramContainer.addView(diagramView)
+        diagramContainer.visibility = View.VISIBLE
+    }
+
+    private fun saveDiagramAsPng() {
+        if (diagramContainer.childCount == 0 || diagramContainer.visibility != View.VISIBLE) {
+            Toast.makeText(this, "Najpierw oblicz rozstaw opraw, aby wygenerować rzut!", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val view = diagramContainer.getChildAt(0) ?: return
+        val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        view.draw(canvas)
+
+        val filename = "rzut_oswietlenia_${System.currentTimeMillis()}.png"
+        val success: Boolean
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val contentValues = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
+                put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Pomiary")
+            }
+            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
+            success = if (uri != null) {
+                contentResolver.openOutputStream(uri)?.use { os ->
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, os)
+                }
+                true
+            } else false
+        } else {
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Pomiary")
+            if (!dir.exists()) dir.mkdirs()
+            val file = File(dir, filename)
+            file.outputStream().use { os ->
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, os)
+            }
+            success = true
+        }
+
+        if (success) {
+            Toast.makeText(this, "Zapisano rzut 2D w Zdjęcia/Pomiary/\n$filename", Toast.LENGTH_LONG).show()
+        } else {
+            Toast.makeText(this, "Błąd zapisu pliku!", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private class CeilingDiagramView(context: Context) : View(context) {
+        var roomLength: Double = 6.0
+        var roomWidth: Double = 4.0
+        var nL: Int = 3
+        var nW: Int = 2
+
+        private val bgPaint = Paint().apply { color = 0xFF141B25.toInt(); style = Paint.Style.FILL }
+        private val borderPaint = Paint().apply { color = 0xFF43C59E.toInt(); style = Paint.Style.STROKE; strokeWidth = 6f }
+        private val gridPaint = Paint().apply { color = 0xFF283545.toInt(); style = Paint.Style.STROKE; strokeWidth = 3f; pathEffect = DashPathEffect(floatArrayOf(10f, 10f), 0f) }
+        private val lampPaint = Paint().apply { color = 0xFFFFD54F.toInt(); style = Paint.Style.FILL }
+        private val textPaint = Paint().apply { color = Color.WHITE; textSize = 24f; isFakeBoldText = true; textAlign = Paint.Align.CENTER }
+        private val tapeTextPaint = Paint().apply { color = 0xFF00E5FF.toInt(); textSize = 19f; isFakeBoldText = true; textAlign = Paint.Align.CENTER }
+        private val spacingTextPaint = Paint().apply { color = 0xFFFF9800.toInt(); textSize = 19f; isFakeBoldText = true; textAlign = Paint.Align.CENTER }
+        private val dimPaint = Paint().apply { color = 0xFF9EADBD.toInt(); textSize = 20f; textAlign = Paint.Align.CENTER }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            if (width <= 0 || height <= 0 || roomLength <= 0.0 || roomWidth <= 0.0) return
+
+            val paddingLeft = 80f
+            val paddingTop = 65f
+            val paddingRight = 95f
+            val paddingBottom = 65f
+
+            val availableW = width - (paddingLeft + paddingRight)
+            val availableH = height - (paddingTop + paddingBottom)
+
+            val scale = Math.min(availableW / roomLength.toFloat(), availableH / roomWidth.toFloat())
+            val rectW = (roomLength * scale).toFloat()
+            val rectH = (roomWidth * scale).toFloat()
+
+            val left = paddingLeft + (availableW - rectW) / 2f
+            val top = paddingTop + (availableH - rectH) / 2f
+            val right = left + rectW
+            val bottom = top + rectH
+
+            canvas.drawRect(left, top, right, bottom, bgPaint)
+            canvas.drawRect(left, top, right, bottom, borderPaint)
+
+            val dL_cm = (roomLength * 100.0) / nL
+            val aL_cm = dL_cm / 2.0
+            val dW_cm = (roomWidth * 100.0) / nW
+            val aW_cm = dW_cm / 2.0
+
+            val colCenters = FloatArray(nL)
+            for (i in 0 until nL) {
+                val distMeters = (aL_cm + i * dL_cm) / 100.0
+                colCenters[i] = (left + distMeters * scale).toFloat()
+                canvas.drawLine(colCenters[i], top, colCenters[i], bottom, gridPaint)
+            }
+
+            val rowCenters = FloatArray(nW)
+            for (j in 0 until nW) {
+                val distMeters = (aW_cm + j * dW_cm) / 100.0
+                rowCenters[j] = (top + distMeters * scale).toFloat()
+                canvas.drawLine(left, rowCenters[j], right, rowCenters[j], gridPaint)
+            }
+
+            var lampIndex = 1
+            for (j in 0 until nW) {
+                for (i in 0 until nL) {
+                    val cx = colCenters[i]
+                    val cy = rowCenters[j]
+                    canvas.drawCircle(cx, cy, 18f, lampPaint)
+                    canvas.drawText("$lampIndex", cx, cy + 7f, textPaint)
+                    lampIndex++
                 }
             }
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
+
+            canvas.drawText(String.format(Locale.getDefault(), "L = %.2f m", roomLength), left + rectW / 2f, top - 25f, dimPaint)
+            canvas.drawText(String.format(Locale.getDefault(), "Brzeg: %.0f cm | Rozstaw: %.0f cm", aL_cm, dL_cm), left + rectW / 2f, bottom + 30f, spacingTextPaint)
+            canvas.drawText(String.format(Locale.getDefault(), "W = %.2f m", roomWidth), right + 45f, top + rectH / 2f, dimPaint)
         }
-
-        busbarLayout.addView(etBusbarLength, verticalParams(dp(4)))
-        busbarLayout.addView(spinnerMode, verticalParams(dp(4)))
-        busbarLayout.addView(etBusbarCount, verticalParams(dp(4)))
-        busbarLayout.addView(etBusbarSpacing, verticalParams(dp(4)))
-        busbarLayout.addView(etEdgeStart, verticalParams(dp(4)))
-        busbarLayout.addView(etEdgeEnd, verticalParams(dp(4)))
-
-        val tvBusbarResult = text("Wynik: Wpisz parametry trasy", 13f, 0xFF9EADBD.toInt()).apply { setPadding(0, dp(8), 0, 0) }
-
-        val btnCalcBusbar = MaterialButton(this).apply {
-            text = "Oblicz Rozstaw i Liczbę Punktów"
-            setBackgroundColor(0xFF43C59E.toInt())
-            setTextColor(Color.BLACK)
-            setOnClickListener {
-                val l = etBusbarLength.text.toString().toDoubleOrNull()
-                val edgeStart = etEdgeStart.text.toString().toDoubleOrNull() ?: 0.0
-                val edgeEnd = etEdgeEnd.text.toString().toDoubleOrNull() ?: 0.0
-                val mode = spinnerMode.selectedItemPosition
-
-                if (l == null || l <= 0.0) {
-                    tvBusbarResult.text = "Wprowadź prawidłową długość trasy!"
-                    tvBusbarResult.setTextColor(0xFFE53935.toInt())
-                    return@setOnClickListener
-                }
-
-                val totalCm = l * 100.0
-                val usableSpan = totalCm - (edgeStart + edgeEnd)
-
-                if (usableSpan < 0.0) {
-                    tvBusbarResult.text = "Błąd: Suma odstępów od krawędzi jest większa niż długość trasy!"
-                    tvBusbarResult.setTextColor(0xFFE53935.toInt())
-                    return@setOnClickListener
-                }
-
-                val n: Int
-                val step: Double
-
-                if (mode == 0) {
-                    val countVal = etBusbarCount.text.toString().toIntOrNull()
-                    if (countVal == null || countVal <= 0) {
-                        tvBusbarResult.text = "Wprowadź liczbę punktów!"
-                        tvBusbarResult.setTextColor(0xFFE53935.toInt())
-                        return@setOnClickListener
-                    }
-                    n = countVal
-                    step = if (n > 1) usableSpan / (n - 1) else 0.0
-                } else {
-                    val desiredStep = etBusbarSpacing.text.toString().toDoubleOrNull()
-                    if (desiredStep == null || desiredStep <= 0.0) {
-                        tvBusbarResult.text = "Wprowadź żądany odstęp (cm)!"
-                        tvBusbarResult.setTextColor(0xFFE53935.toInt())
-                        return@setOnClickListener
-                    }
-                    val intervals = Math.round(usableSpan / desiredStep).toInt().coerceAtLeast(1)
-                    n = intervals + 1
-                    step = if (n > 1) usableSpan / (n - 1) else 0.0
-                }
-
-                val sb = StringBuilder()
-                sb.append(String.format(Locale.getDefault(), "📏 TRASA: %.2f m (%.0f cm) | Wyliczono: %d punktów\n", l, totalCm, n))
-                sb.append(String.format(Locale.getDefault(), "• Start: %.0f cm | Koniec: %.0f cm | Skok: %.1f cm\n\n", edgeStart, edgeEnd, step))
-
-                if (n == 1) {
-                    sb.append("• 1 punkt na środku trasy: %.1f cm od początku\n".format(edgeStart + usableSpan / 2.0))
-                } else {
-                    for (i in 0 until n) {
-                        val posCm = edgeStart + (i * step)
-                        if (i == 0) {
-                            sb.append(String.format(Locale.getDefault(), "• Punkt 1: %.1f cm od początku (Start)\n", posCm))
-                        } else if (i == n - 1) {
-                            sb.append(String.format(Locale.getDefault(), "• Punkt %d: %.1f cm od początku (%.0f cm od końca)\n", i + 1, posCm, edgeEnd))
-                        } else {
-                            sb.append(String.format(Locale.getDefault(), "• Punkt %d: %.1f cm od początku (+%.1f cm)\n", i + 1, posCm, step))
-                        }
-                    }
-                }
-
-                tvBusbarResult.text = sb.toString()
-                tvBusbarResult.setTextColor(0xFF43C59E.toInt())
-            }
-        }
-        busbarLayout.addView(btnCalcBusbar, verticalParams(dp(8)))
-        busbarLayout.addView(tvBusbarResult)
-        busbarCard.addView(busbarLayout)
-        return busbarCard
     }
 
     private fun calculateOhm() {
-        val u = etOhmVolt.text.toString().toDoubleOrNull()
+        val isAc = spinnerOhmType.selectedItemPosition == 1
+        val cosPhi = if (isAc) etOhmCosPhi.text.toString().toDoubleOrNull() ?: 0.95 else 1.0
+
+        val v = etOhmVolt.text.toString().toDoubleOrNull()
         val i = etOhmAmp.text.toString().toDoubleOrNull()
         val r = etOhmRes.text.toString().toDoubleOrNull()
         val p = etOhmPower.text.toString().toDoubleOrNull()
-        val isAc = spinnerOhmType.selectedItemPosition == 1
-        val cosPhi = if (isAc) (etOhmCosPhi.text.toString().toDoubleOrNull() ?: 1.0) else 1.0
 
-        val resText = when {
-            u != null && i != null -> {
-                val resR = if (i != 0.0) u / i else 0.0
-                val resP = u * i * cosPhi
-                String.format(Locale.getDefault(), "R = %.2f Ω | P = %.2f W%s", resR, resP, if (isAc) " (Czynna przy cosφ=$cosPhi)" else "")
+        var calcV = v
+        var calcI = i
+        var calcR = r
+        var calcP = p
+
+        when {
+            v != null && i != null -> {
+                calcR = v / i
+                calcP = v * i * cosPhi
             }
-            u != null && r != null -> {
-                val resI = if (r != 0.0) u / r else 0.0
-                val resP = (u * u) / r * cosPhi
-                String.format(Locale.getDefault(), "I = %.2f A | P = %.2f W%s", resI, resP, if (isAc) " (Czynna przy cosφ=$cosPhi)" else "")
+            v != null && r != null -> {
+                calcI = v / r
+                calcP = (v * v / r) * cosPhi
+            }
+            v != null && p != null -> {
+                calcI = p / (v * cosPhi)
+                calcR = v / calcI
             }
             i != null && r != null -> {
-                val resU = i * r
-                val resP = i * i * r * cosPhi
-                String.format(Locale.getDefault(), "U = %.2f V | P = %.2f W%s", resU, resP, if (isAc) " (Czynna przy cosφ=$cosPhi)" else "")
+                calcV = i * r
+                calcP = i * i * r * cosPhi
             }
-            u != null && p != null -> {
-                val effectiveU = u * cosPhi
-                val resI = if (effectiveU != 0.0) p / effectiveU else 0.0
-                val resR = if (resI != 0.0) u / resI else 0.0
-                String.format(Locale.getDefault(), "I = %.2f A | R = %.2f Ω", resI, resR)
+            i != null && p != null -> {
+                calcV = p / (i * cosPhi)
+                calcR = calcV / i
             }
-            else -> "Wprowadź dokładnie 2 parametry!"
+            r != null && p != null -> {
+                calcV = Math.sqrt((p * r) / cosPhi)
+                calcI = calcV / r
+            }
+            else -> {
+                tvOhmResult.text = "Wprowadź co najmniej 2 znane wartości!"
+                return
+            }
         }
-        tvOhmResult.text = "Wynik: $resText"
+
+        tvOhmResult.text = String.format(Locale.getDefault(),
+            "• Napięcie U: %.2f V\n• Prąd I: %.2f A\n• Rezystancja R: %.2f Ω\n• Moc P: %.2f W (cosφ = %.2f)",
+            calcV ?: 0.0, calcI ?: 0.0, calcR ?: 0.0, calcP ?: 0.0, cosPhi)
         tvOhmResult.setTextColor(0xFF43C59E.toInt())
     }
 
     private fun calculateScale() {
-        val selectedIdx = spinnerScale.selectedItemPosition
-        val kFactor = when (selectedIdx) {
+        val paperCm = etScalePaperCm.text.toString().toDoubleOrNull()
+        val realM = etScaleRealMeters.text.toString().toDoubleOrNull()
+
+        val scaleFactor = when (spinnerScale.selectedItemPosition) {
             0 -> 50.0
             1 -> 100.0
             2 -> 20.0
@@ -999,310 +996,154 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
             else -> etScaleCustom.text.toString().toDoubleOrNull() ?: 50.0
         }
 
-        val paperCm = etScalePaperCm.text.toString().toDoubleOrNull()
-        val realMeters = etScaleRealMeters.text.toString().toDoubleOrNull()
-
-        if (paperCm != null && paperCm > 0.0) {
-            val calcRealMeters = (paperCm * kFactor) / 100.0
-            val calcRealCm = paperCm * kFactor
-            tvScaleResult.text = String.format(Locale.getDefault(), "Wymiar z planu %.1f cm przy skali 1:%.0f = %.2f m (%.0f cm w terenie)", paperCm, kFactor, calcRealMeters, calcRealCm)
-            tvScaleResult.setTextColor(0xFF43C59E.toInt())
-        } else if (realMeters != null && realMeters > 0.0) {
-            val calcPaperCm = (realMeters * 100.0) / kFactor
-            tvScaleResult.text = String.format(Locale.getDefault(), "Długość %.2f m w terenie przy skali 1:%.0f = %.2f cm na planie", realMeters, kFactor, calcPaperCm)
-            tvScaleResult.setTextColor(0xFF43C59E.toInt())
+        if (paperCm != null && paperCm > 0) {
+            val calcRealMeters = (paperCm * scaleFactor) / 100.0
+            tvScaleResult.text = String.format(Locale.getDefault(),
+                "Skala 1:%.0f ➔ Rysunek %.2f cm = Terrain %.2f m (%.0f cm)",
+                scaleFactor, paperCm, calcRealMeters, calcRealMeters * 100.0)
+        } else if (realM != null && realM > 0) {
+            val calcPaperCm = (realM * 100.0) / scaleFactor
+            tvScaleResult.text = String.format(Locale.getDefault(),
+                "Skala 1:%.0f ➔ Terrain %.2f m = Rysunek %.2f cm (%.1f mm)",
+                scaleFactor, realM, calcPaperCm, calcPaperCm * 10.0)
         } else {
-            tvScaleResult.text = "Wpisz wymiar na planie (cm) LUB w rzeczywistości (m)!"
-            tvScaleResult.setTextColor(0xFFE53935.toInt())
+            tvScaleResult.text = String.format(Locale.getDefault(), "Wpisz wymiar na planie (cm) lub w terenie (m). Skala: 1:%.0f", scaleFactor)
         }
-    }
-
-    private fun calculateLightingInstaller() {
-        val length = etLightLength.text.toString().toDoubleOrNull()
-        val width = etLightWidth.text.toString().toDoubleOrNull()
-        val count = etLightCount.text.toString().toIntOrNull()
-        val isLineMode = spinnerLightLayout.selectedItemPosition == 1
-
-        if (length == null || width == null || count == null || length <= 0.0 || width <= 0.0 || count <= 0) {
-            tvLightResult.text = "Wprowadź poprawne wymiary (L, W) i liczbę opraw!"
-            tvLightResult.setTextColor(0xFFE53935.toInt())
-            diagramContainer.visibility = View.GONE
-            return
-        }
-
-        val lengthCm = length * 100.0
-        val widthCm = width * 100.0
-
-        val nW: Int
-        val nL: Int
-
-        if (isLineMode) {
-            nL = count
-            nW = 1
-        } else {
-            val ratio = length / width
-            nW = Math.round(Math.sqrt(count / ratio)).toInt().coerceAtLeast(1)
-            nL = Math.round(count.toDouble() / nW).toInt().coerceAtLeast(1)
-        }
-
-        val totalGrid = nL * nW
-
-        val dL = lengthCm / nL
-        val aL = dL / 2.0
-
-        val dW = widthCm / nW
-        val aW = dW / 2.0
-
-        val sb = StringBuilder()
-        sb.append(String.format(Locale.getDefault(), "📐 SIATKA MONTAŻOWA: %d × %d OPRAW (%d szt. ogółem)\n\n", nL, nW, totalGrid))
-
-        sb.append(String.format(Locale.getDefault(), "─── OŚ 1: DŁUGOŚĆ L (%.2f m / %.0f cm) ───\n", length, lengthCm))
-        sb.append(String.format(Locale.getDefault(), "• Rozstaw między lampami: %.0f cm\n", dL))
-        for (i in 1..nL) {
-            val tapePos = aL + (i - 1) * dL
-            if (i == 1) {
-                sb.append(String.format(Locale.getDefault(), "• Lampa L1: %.0f cm od ściany A [Miarka: %.0f cm]\n", aL, tapePos))
-            } else {
-                sb.append(String.format(Locale.getDefault(), "• Lampa L%d: +%.0f cm [Miarka: %.0f cm]\n", i, dL, tapePos))
-            }
-        }
-        sb.append(String.format(Locale.getDefault(), "(Od L%d do ściany B: %.0f cm)\n\n", nL, aL))
-
-        sb.append(String.format(Locale.getDefault(), "─── OŚ 2: SZEROKOŚĆ W (%.2f m / %.0f cm) ───\n", width, widthCm))
-        sb.append(String.format(Locale.getDefault(), "• Rozstaw między lampami: %.0f cm\n", dW))
-        for (j in 1..nW) {
-            val tapePos = aW + (j - 1) * dW
-            if (j == 1) {
-                sb.append(String.format(Locale.getDefault(), "• Lampa W1: %.0f cm od ściany C [Miarka: %.0f cm]\n", aW, tapePos))
-            } else {
-                sb.append(String.format(Locale.getDefault(), "• Lampa W%d: +%.0f cm [Miarka: %.0f cm]\n", j, dW, tapePos))
-            }
-        }
-        sb.append(String.format(Locale.getDefault(), "(Od W%d do ściany D: %.0f cm)", nW, aW))
-
-        tvLightResult.text = sb.toString()
-        tvLightResult.setTextColor(0xFF43C59E.toInt())
-
-        diagramContainer.removeAllViews()
-        val diagram = CeilingDiagramView(this).apply {
-            this.roomLength = length
-            this.roomWidth = width
-            this.nL = nL
-            this.nW = nW
-        }
-        diagramContainer.addView(diagram, FrameLayout.LayoutParams(-1, -1))
-        diagramContainer.visibility = View.VISIBLE
+        tvScaleResult.setTextColor(0xFF43C59E.toInt())
     }
 
     private fun calculateCableSizing() {
-        val ib = etCableCurrent.text.toString().toDoubleOrNull()
-        val l = etCableLength.text.toString().toDoubleOrNull() ?: 10.0
+        val current = etCableCurrent.text.toString().toDoubleOrNull() ?: 16.0
+        val length = etCableLength.text.toString().toDoubleOrNull() ?: 25.0
         val isAlu = spinnerCableMat.selectedItemPosition == 1
-        val isThreePhase = spinnerCablePhase.selectedItemPosition == 1
+        val is3Phase = spinnerCablePhase.selectedItemPosition == 1
 
-        if (ib == null || ib <= 0.0) {
-            tvCableResult.text = "Wprowadź prąd obciążenia Ib!"
-            tvCableResult.setTextColor(0xFFE53935.toInt())
-            return
-        }
+        val stdSections = doubleArrayOf(1.5, 2.5, 4.0, 6.0, 10.0, 16.0, 25.0, 35.0, 50.0, 70.0, 95.0, 120.0)
+        val selectedArea = stdSections.firstOrNull { area ->
+            val gamma = if (isAlu) 35.0 else 56.0
+            val voltage = if (is3Phase) 400.0 else 230.0
+            val dropVolts = if (is3Phase) {
+                (Math.sqrt(3.0) * length * current * 0.95) / (gamma * area)
+            } else {
+                (2.0 * length * current * 0.95) / (gamma * area)
+            }
+            val dropPercent = (dropVolts / voltage) * 100.0
+            dropPercent <= 3.0
+        } ?: 120.0
 
-        val minSectionByCurrent = when {
-            ib <= 14.5 -> 1.5
-            ib <= 19.5 -> 2.5
-            ib <= 26.0 -> 4.0
-            ib <= 34.0 -> 6.0
-            ib <= 46.0 -> 10.0
-            ib <= 61.0 -> 16.0
-            ib <= 80.0 -> 25.0
-            else -> 35.0
-        }
+        val matStr = if (isAlu) "Aluminium (Al)" else "Miedź (Cu)"
+        val phaseStr = if (is3Phase) "3-Fazy (400V)" else "1-Faza (230V)"
 
-        val suggestedSection = if (isAlu) Math.max(minSectionByCurrent * 1.5, 4.0) else minSectionByCurrent
-
-        val rho = if (isAlu) 0.028 else 0.0178
-        val kFactor = if (isThreePhase) 1.732 else 2.0
-        val vNom = if (isThreePhase) 400.0 else 230.0
-        val deltaU = (kFactor * l * ib * rho) / suggestedSection
-        val dropPercent = (deltaU / vNom) * 100.0
-
-        val cableType = if (isThreePhase) {
-            if (isAlu) "YAKXS 5x%.1f mm²".format(suggestedSection) else "YDY 5x%.1f mm²".format(suggestedSection)
-        } else {
-            if (isAlu) "YAKXS 3x%.1f mm²".format(suggestedSection) else "YDYp 3x%.1f mm²".format(suggestedSection)
-        }
-
-        tvCableResult.text = String.format(
-            Locale.getDefault(),
-            "Zalecany przekrój: %.1f mm² (%s)\nTyp: %s | ΔU = %.2f V (%.2f%%)",
-            suggestedSection,
-            if (isAlu) "Aluminium" else "Miedź",
-            cableType,
-            deltaU,
-            dropPercent
-        )
+        tvCableResult.text = String.format(Locale.getDefault(),
+            "Rekomendowany przekrój: %.1f mm² (%s)\n• Zasilanie: %s | Ib = %.1f A | L = %.0f m\n• Spadek napięcia poniżej dopuszczalnych 3.0%%",
+            selectedArea, matStr, phaseStr, current, length)
         tvCableResult.setTextColor(0xFF43C59E.toInt())
     }
 
     private fun calculateVoltageDrop() {
-        val ib = etDropCurrent.text.toString().toDoubleOrNull()
-        val l = etDropLength.text.toString().toDoubleOrNull()
-        val s = etDropArea.text.toString().toDoubleOrNull()
+        val current = etDropCurrent.text.toString().toDoubleOrNull() ?: 16.0
+        val length = etDropLength.text.toString().toDoubleOrNull() ?: 25.0
+        val area = etDropArea.text.toString().toDoubleOrNull() ?: 2.5
 
-        if (ib == null || l == null || s == null || s == 0.0) {
-            tvDropResult.text = "Wprowadź poprawne dane!"
-            tvDropResult.setTextColor(0xFFE53935.toInt())
+        if (area <= 0) {
+            tvDropResult.text = "Przekrój przewodu musi być większy od 0!"
             return
         }
 
-        val deltaU = (2.0 * l * ib * 0.0178) / s
-        val percent = (deltaU / 230.0) * 100.0
+        val gammaCu = 56.0
+        val u0 = 230.0
+        val dropVolts = (2.0 * length * current * 0.95) / (gammaCu * area)
+        val dropPercent = (dropVolts / u0) * 100.0
 
-        val pass = percent <= 3.0
-        tvDropResult.text = String.format(Locale.getDefault(), "ΔU = %.2f V (%.2f%%) -> %s", deltaU, percent, if (pass) "OK (≤ 3%)" else "PRZEKROCZENIE (> 3%)")
-        tvDropResult.setTextColor(if (pass) 0xFF43C59E.toInt() else 0xFFE53935.toInt())
+        val isOk = dropPercent <= 3.0
+        val evalStr = if (isOk) "🟢 ZGODNY Z NORMĄ (ΔU ≤ 3%)" else "🔴 PRZEKROCZONO SPADEK (ΔU > 3%)"
+
+        tvDropResult.text = String.format(Locale.getDefault(),
+            "Spadek napięcia ΔU: %.2f V (%.2f%%)\n• Ocena: %s",
+            dropVolts, dropPercent, evalStr)
+        tvDropResult.setTextColor(if (isOk) 0xFF43C59E.toInt() else 0xFFE53935.toInt())
     }
 
     private fun verifyIpz() {
         val u0 = etIpzVoltage.text.toString().toDoubleOrNull() ?: 230.0
-        val zs = etIpzZs.text.toString().toDoubleOrNull()
+        val zs = etIpzZs.text.toString().toDoubleOrNull() ?: 1.2
+        val selPos = spinnerBreaker.selectedItemPosition
 
-        if (zs == null || zs == 0.0) {
-            tvIpzResult.text = "Wprowadź zmierzoną impedancję Zs!"
-            tvIpzResult.setTextColor(0xFFE53935.toInt())
-            return
+        val (iaMult, inRating, name) = when (selPos) {
+            0 -> Triple(5.0, 6.0, "B6")
+            1 -> Triple(5.0, 10.0, "B10")
+            2 -> Triple(5.0, 16.0, "B16")
+            3 -> Triple(5.0, 20.0, "B20")
+            4 -> Triple(5.0, 25.0, "B25")
+            5 -> Triple(5.0, 32.0, "B32")
+            6 -> Triple(5.0, 40.0, "B40")
+            7 -> Triple(5.0, 50.0, "B50")
+            8 -> Triple(5.0, 63.0, "B63")
+            9 -> Triple(10.0, 6.0, "C6")
+            10 -> Triple(10.0, 10.0, "C10")
+            11 -> Triple(10.0, 16.0, "C16")
+            12 -> Triple(10.0, 20.0, "C20")
+            13 -> Triple(10.0, 25.0, "C25")
+            14 -> Triple(10.0, 32.0, "C32")
+            15 -> Triple(10.0, 40.0, "C40")
+            16 -> Triple(10.0, 50.0, "C50")
+            17 -> Triple(10.0, 63.0, "C63")
+            18 -> Triple(20.0, 6.0, "D6")
+            19 -> Triple(20.0, 10.0, "D10")
+            20 -> Triple(20.0, 16.0, "D16")
+            21 -> Triple(20.0, 20.0, "D20")
+            22 -> Triple(20.0, 25.0, "D25")
+            23 -> Triple(20.0, 32.0, "D32")
+            24 -> Triple(20.0, 40.0, "D40")
+            25 -> Triple(20.0, 50.0, "D50")
+            else -> Triple(20.0, 63.0, "D63")
         }
 
-        val maxZsMap = mapOf(
-            0 to 4.60,
-            1 to 2.87,
-            2 to 2.30,
-            3 to 2.30,
-            4 to 1.43,
-            5 to 1.15
-        )
-        val selectedIdx = spinnerBreaker.selectedItemPosition
-        val maxZs = maxZsMap[selectedIdx] ?: 2.87
+        val ia = iaMult * inRating
+        val maxZs = u0 / ia
+        val isPositive = zs <= maxZs
 
-        val calculatedIa = u0 / zs
-        val pass = zs <= maxZs
+        val evalStr = if (isPositive) "🟢 POZYTYWNY (SWZ spełniony)" else "🔴 NEGATYWNY (Przekroczona impedancja Zs!)"
 
-        tvIpzResult.text = String.format(Locale.getDefault(), "Prąd zwarciowy Ia = %.1f A | Zs = %.2f Ω (Limit: %.2f Ω) -> %s", calculatedIa, zs, maxZs, if (pass) "OCHRONA SKUTECZNA (OK)" else "BRAK OCHRONY (ZA DUŻE Zs)")
-        tvIpzResult.setTextColor(if (pass) 0xFF43C59E.toInt() else 0xFFE53935.toInt())
+        tvIpzResult.text = String.format(Locale.getDefault(),
+            "Weryfikacja dla %s (Ia = %.0f A):\n• Max dopuszczalne Zs: %.2f Ω | Zmierzona Zs: %.2f Ω\n• Wynik: %s",
+            name, ia, maxZs, zs, evalStr)
+        tvIpzResult.setTextColor(if (isPositive) 0xFF43C59E.toInt() else 0xFFE53935.toInt())
     }
 
     private fun calculateLoadAndBreaker() {
-        val pW = etLoadPower.text.toString().toDoubleOrNull()
+        val power = etLoadPower.text.toString().toDoubleOrNull() ?: 2500.0
+        val is3Phase = spinnerPhase.selectedItemPosition == 1
         val cosPhi = etLoadCosPhi.text.toString().toDoubleOrNull() ?: 0.95
-        val isThreePhase = spinnerPhase.selectedItemPosition == 1
 
-        if (pW == null || pW <= 0.0) {
-            tvLoadResult.text = "Wprowadź moc urządzenia w Watach (W)!"
-            tvLoadResult.setTextColor(0xFFE53935.toInt())
-            return
-        }
-
-        val ib = if (isThreePhase) {
-            pW / (Math.sqrt(3.0) * 400.0 * cosPhi)
+        val current = if (is3Phase) {
+            power / (Math.sqrt(3.0) * 400.0 * cosPhi)
         } else {
-            pW / (230.0 * cosPhi)
+            power / (230.0 * cosPhi)
         }
 
-        val recommendedBreaker = when {
-            ib <= 6.0 -> "B6 (In = 6A)"
-            ib <= 10.0 -> "B10 (In = 10A)"
-            ib <= 16.0 -> "B16 (In = 16A)"
-            ib <= 20.0 -> "B20 (In = 20A)"
-            ib <= 25.0 -> "B25 (In = 25A)"
-            ib <= 32.0 -> "B32 (In = 32A)"
-            else -> "C40 / Wyższe (In > 32A)"
+        val recBreakerIn = when {
+            current <= 6.0 -> "6A (In)"
+            current <= 10.0 -> "10A (In)"
+            current <= 16.0 -> "16A (In)"
+            current <= 20.0 -> "20A (In)"
+            current <= 25.0 -> "25A (In)"
+            current <= 32.0 -> "32A (In)"
+            current <= 40.0 -> "40A (In)"
+            current <= 50.0 -> "50A (In)"
+            else -> "63A (In)"
         }
 
-        tvLoadResult.text = String.format(Locale.getDefault(), "Prąd roboczy Ib = %.2f A -> Sugerowane zabezpieczenie: %s", ib, recommendedBreaker)
+        val phaseStr = if (is3Phase) "3-Fazy (400V)" else "1-Faza (230V)"
+
+        tvLoadResult.text = String.format(Locale.getDefault(),
+            "Obliczony prąd obciążenia Ib: %.2f A (%s)\n• Rekomendowany prąd znamionowy In: %s",
+            current, phaseStr, recBreakerIn)
         tvLoadResult.setTextColor(0xFF43C59E.toInt())
     }
 
-    private fun saveDiagramAsPng() {
-        if (diagramContainer.childCount == 0 || diagramContainer.visibility != View.VISIBLE) {
-            Toast.makeText(this, "Najpierw oblicz i wygeneruj rzut 2D!", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val view = diagramContainer.getChildAt(0) ?: return
-        if (view.width <= 0 || view.height <= 0) {
-            Toast.makeText(this, "Rzut 2D nie jest jeszcze w pełni widoczny!", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(bitmap)
-        view.draw(canvas)
-
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-                val fileName = "rzut_opraw_$timestamp.png"
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val contentValues = ContentValues().apply {
-                        put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-                        put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
-                        put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Pomiary")
-                    }
-                    val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
-                    if (uri != null) {
-                        contentResolver.openOutputStream(uri)?.use { os ->
-                            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, os)
-                        }
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(this@ElectricianWorkbenchActivity, "Zapisano rzut 2D w Obrazy/Pomiary:\n$fileName", Toast.LENGTH_LONG).show()
-                        }
-                        return@launch
-                    }
-                }
-
-                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Pomiary")
-                if (!dir.exists()) dir.mkdirs()
-                val file = File(dir, fileName)
-                java.io.FileOutputStream(file).use { os ->
-                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, os)
-                }
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(this@ElectricianWorkbenchActivity, "Zapisano rzut 2D w Obrazy/Pomiary:\n${file.absolutePath}", Toast.LENGTH_LONG).show()
-                }
-            } catch (err: Exception) {
-                try {
-                    val fallbackDir = File(getExternalFilesDir(Environment.DIRECTORY_PICTURES), "Pomiary").apply { if (!exists()) mkdirs() }
-                    val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-                    val file = File(fallbackDir, "rzut_opraw_$timestamp.png")
-                    java.io.FileOutputStream(file).use { os ->
-                        bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, os)
-                    }
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(this@ElectricianWorkbenchActivity, "Zapisano w folderze Pomiary:\n${file.absolutePath}", Toast.LENGTH_LONG).show()
-                    }
-                } catch (ex: Exception) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(this@ElectricianWorkbenchActivity, "Błąd zapisu grafiki: ${ex.message}", Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-        }
-    }
-
-    private fun inputField(hintText: String) = EditText(this).apply {
-        hint = hintText
-        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-        setSingleLine(true)
-        setTextColor(Color.WHITE)
-        setHintTextColor(0xFF8290A2.toInt())
-        setPadding(dp(12), dp(10), dp(12), dp(10))
-        setBackgroundResource(R.drawable.button_glass_bg)
-    }
-
-    private fun label(text: String) = TextView(this).apply {
-        this.text = text
-        textSize = 12f
-        setTextColor(0xFF9EADBD.toInt())
+    private fun verticalParams(top: Int = 0) = LinearLayout.LayoutParams(-1, -2).apply {
+        topMargin = top
     }
 
     private fun card() = MaterialCardView(this).apply {
@@ -1322,7 +1163,17 @@ class ElectricianWorkbenchActivity : AppCompatActivity(), SensorEventListener {
             if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
 
-    private fun verticalParams(top: Int = 0) = LinearLayout.LayoutParams(-1, -2).apply {
-        topMargin = top
+    private fun label(value: String) = text(value, 12f, 0xFF9EADBD.toInt()).apply {
+        setPadding(0, dp(6), 0, dp(2))
+    }
+
+    private fun inputField(hintText: String) = EditText(this).apply {
+        hint = hintText
+        setHintTextColor(0xFF748397.toInt())
+        setTextColor(Color.WHITE)
+        textSize = 14f
+        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        setBackgroundResource(R.drawable.button_glass_bg)
+        setPadding(dp(12), dp(10), dp(12), dp(10))
     }
 }
