@@ -24,7 +24,8 @@ object AppProfileManager {
         FULL,           // Wszystkie moduły (kod 7777)
         ELEC_ONLY,      // Tylko Elektryka & Pomiary (kod 1111)
         FULL_NO_ELEC,   // Wszystko oprócz Elektryki (kod 2222)
-        IR_ONLY         // Tylko Piloty IR (kod 3333)
+        IR_ONLY,        // Tylko Piloty IR (kod 3333)
+        BETA            // Moduły Testowe/Beta (kod 9876)
     }
 
     /** Grupy modułów używane do wyliczania widoczności i bramkowania ekranów. */
@@ -81,6 +82,7 @@ object AppProfileManager {
         "2222", "NOELEC" -> ProfileMode.FULL_NO_ELEC
         "3333", "IR" -> ProfileMode.IR_ONLY
         "7777", "FULL", "ADMIN" -> ProfileMode.FULL
+        "9876", "BETA", "TEST" -> ProfileMode.BETA
         else -> null
     }
 
@@ -148,6 +150,7 @@ object AppProfileManager {
      */
     fun isGroupAllowed(mode: ProfileMode, group: ModuleGroup): Boolean = when (mode) {
         ProfileMode.FULL -> true
+        ProfileMode.BETA -> true
         ProfileMode.FULL_NO_ELEC -> group != ModuleGroup.ELECTRICIAN
         ProfileMode.ELEC_ONLY -> group == ModuleGroup.ELECTRICIAN || group == ModuleGroup.CORE
         ProfileMode.IR_ONLY -> group == ModuleGroup.IR ||
@@ -166,10 +169,11 @@ object AppProfileManager {
     }
 
     fun profileLabel(mode: ProfileMode): String = when (mode) {
-        ProfileMode.FULL -> "Pełny dostęp"
-        ProfileMode.FULL_NO_ELEC -> "Wszystko oprócz elektryki"
-        ProfileMode.ELEC_ONLY -> "Tylko elektryka i pomiary"
-        ProfileMode.IR_ONLY -> "Tylko piloty IR"
+        ProfileMode.FULL -> "Pełny dostęp (7777)"
+        ProfileMode.BETA -> "Tryb Testowy / BETA (9876)"
+        ProfileMode.FULL_NO_ELEC -> "Wszystko oprócz elektryki (2222)"
+        ProfileMode.ELEC_ONLY -> "Tylko elektryka i pomiary (1111)"
+        ProfileMode.IR_ONLY -> "Tylko piloty IR (3333)"
     }
 
     /**

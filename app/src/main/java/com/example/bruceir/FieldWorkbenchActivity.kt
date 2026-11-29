@@ -312,10 +312,6 @@ class FieldWorkbenchActivity : AppCompatActivity() {
             setPadding(0, dp(6), 0, dp(14))
         })
 
-        if (mode != AppProfileManager.ProfileMode.ELEC_ONLY && mode != AppProfileManager.ProfileMode.IR_ONLY) {
-            addConnectionCard(root)
-        }
-
         val search = EditText(this).apply {
             hint = getString(R.string.workbench_search_hint)
             inputType = InputType.TYPE_CLASS_TEXT
@@ -357,27 +353,12 @@ class FieldWorkbenchActivity : AppCompatActivity() {
             ))
         }
 
-        // CATEGORY 2: BEZPRZEWODOWE & PILOT BLE
+        // CATEGORY 2: BEZPRZEWODOWE
         if (AppProfileManager.isGroupAllowed(mode, AppProfileManager.ModuleGroup.WIRELESS)) {
-            addSectionHeader(root, "📶 BEZPRZEWODOWE & PILOT BLE")
+            addSectionHeader(root, "📶 BEZPRZEWODOWE")
             addSectionTools(root, listOf(
-                Tool("📺", R.string.workbench_tool_ble_tv_remote, R.string.workbench_tool_ble_tv_remote_desc) {
-                    startActivity(Intent(this, BruceBleTvRemoteActivity::class.java))
-                },
-                Tool("🖲️", R.string.workbench_tool_touchpad, R.string.workbench_tool_touchpad_desc) {
-                    startActivity(Intent(this, BruceBleTouchpadActivity::class.java))
-                },
-                Tool("📊", R.string.workbench_tool_nrf24, R.string.workbench_tool_nrf24_desc) {
-                    startActivity(Intent(this, Nrf24Activity::class.java))
-                },
                 Tool("📡", R.string.workbench_tool_wifi_radar, R.string.workbench_tool_wifi_radar_desc) {
                     startActivity(Intent(this, WifiRadarActivity::class.java))
-                },
-                Tool("📻", R.string.workbench_tool_rf_analyzer, R.string.workbench_tool_rf_analyzer_desc) {
-                    startActivity(Intent(this, RfAnalyzerActivity::class.java))
-                },
-                Tool("✨", R.string.workbench_tool_rf_generator, R.string.workbench_tool_rf_generator_desc) {
-                    startActivity(Intent(this, BruceRfRemoteGeneratorActivity::class.java))
                 },
                 Tool("⚡", R.string.workbench_tool_console, R.string.workbench_tool_console_desc) {
                     startActivity(Intent(this, RemoteConsoleActivity::class.java))
@@ -407,14 +388,18 @@ class FieldWorkbenchActivity : AppCompatActivity() {
         // CATEGORY 4: BRUCE HARDWARE & KONSOLA
         if (AppProfileManager.isGroupAllowed(mode, AppProfileManager.ModuleGroup.BRUCE)) {
             addSectionHeader(root, "💻 KONSOLA I SPRZĘT (BRUCE)")
-            addSectionTools(root, listOf(
+            val bruceTools = mutableListOf(
                 Tool("⌘", R.string.workbench_tool_console, R.string.workbench_tool_console_desc) {
                     startActivity(Intent(this, RemoteConsoleActivity::class.java))
                 },
                 Tool("↗", R.string.workbench_tool_web, R.string.workbench_tool_web_desc) {
                     startActivity(Intent(this, BruceWebActivity::class.java))
                 }
-            ))
+            )
+            addSectionTools(root, bruceTools)
+            if (mode == AppProfileManager.ProfileMode.FULL || mode == AppProfileManager.ProfileMode.BETA) {
+                addConnectionCard(root)
+            }
         }
 
         // CATEGORY 5: OPERACJE POLOWE I SIECIOWE
@@ -432,12 +417,6 @@ class FieldWorkbenchActivity : AppCompatActivity() {
                 },
                 Tool("⌖", R.string.workbench_tool_mapper, R.string.workbench_tool_mapper_desc) {
                     startActivity(Intent(this, LanMapperActivity::class.java))
-                },
-                Tool("👿", R.string.workbench_tool_evil_portal, R.string.workbench_tool_evil_portal_desc) {
-                    startActivity(Intent(this, EvilPortalGeneratorActivity::class.java))
-                },
-                Tool("☼", R.string.workbench_tool_lux, R.string.workbench_tool_lux_desc) {
-                    startActivity(Intent(this, LuxActivity::class.java))
                 }
             ))
         }
@@ -452,30 +431,53 @@ class FieldWorkbenchActivity : AppCompatActivity() {
             ))
         }
 
-        // CATEGORY 7: NARZĘDZIA ZAAWANSOWANE (każde narzędzie bramkowane osobno)
+        // CATEGORY 7: NARZĘDZIA ZAAWANSOWANE
         addSectionHeader(root, "⚙ NARZĘDZIA ZAAWANSOWANE")
         val advancedTools = mutableListOf(
             Tool("🔑", R.string.workbench_tool_profile_code, R.string.workbench_tool_profile_code_desc) {
                 showProfileSetupDialog()
             }
         )
-        if (AppProfileManager.isGroupAllowed(mode, AppProfileManager.ModuleGroup.IR)) {
-            advancedTools += Tool("📡", R.string.workbench_tool_multiblast, R.string.workbench_tool_multiblast_desc) {
-                startActivity(Intent(this, MultiBlastActivity::class.java))
+        if (mode == AppProfileManager.ProfileMode.FULL || mode == AppProfileManager.ProfileMode.BETA) {
+            advancedTools += Tool("🔒", R.string.workbench_tool_recovery, R.string.workbench_tool_recovery_desc) {
+                startActivity(Intent(this, SystemRecoveryGuidesActivity::class.java))
             }
-        }
-        if (AppProfileManager.isGroupAllowed(mode, AppProfileManager.ModuleGroup.NETWORK)) {
-            advancedTools += Tool("⇄", R.string.workbench_tool_pcap, R.string.workbench_tool_pcap_desc) {
-                startActivity(Intent(this, PcapConverterActivity::class.java))
-            }
-        }
-        advancedTools += Tool("🔒", R.string.workbench_tool_recovery, R.string.workbench_tool_recovery_desc) {
-            startActivity(Intent(this, SystemRecoveryGuidesActivity::class.java))
         }
         advancedTools += Tool("🐛", R.string.workbench_tool_debug, R.string.workbench_tool_debug_desc) {
             startActivity(Intent(this, DebugConsoleActivity::class.java))
         }
         addSectionTools(root, advancedTools)
+
+        // CATEGORY 8: TESTOWE / BETA (Kod: 9876)
+        if (mode == AppProfileManager.ProfileMode.FULL || mode == AppProfileManager.ProfileMode.BETA) {
+            addSectionHeader(root, "🧪 TESTOWE / BETA (Kod: 9876)")
+            addSectionTools(root, listOf(
+                Tool("📺", R.string.workbench_tool_ble_tv_remote, R.string.workbench_tool_ble_tv_remote_desc) {
+                    startActivity(Intent(this, BruceBleTvRemoteActivity::class.java))
+                },
+                Tool("🖲️", R.string.workbench_tool_touchpad, R.string.workbench_tool_touchpad_desc) {
+                    startActivity(Intent(this, BruceBleTouchpadActivity::class.java))
+                },
+                Tool("📊", R.string.workbench_tool_nrf24, R.string.workbench_tool_nrf24_desc) {
+                    startActivity(Intent(this, Nrf24Activity::class.java))
+                },
+                Tool("📻", R.string.workbench_tool_rf_analyzer, R.string.workbench_tool_rf_analyzer_desc) {
+                    startActivity(Intent(this, RfAnalyzerActivity::class.java))
+                },
+                Tool("✨", R.string.workbench_tool_rf_generator, R.string.workbench_tool_rf_generator_desc) {
+                    startActivity(Intent(this, BruceRfRemoteGeneratorActivity::class.java))
+                },
+                Tool("👿", R.string.workbench_tool_evil_portal, R.string.workbench_tool_evil_portal_desc) {
+                    startActivity(Intent(this, EvilPortalGeneratorActivity::class.java))
+                },
+                Tool("📡", R.string.workbench_tool_multiblast, R.string.workbench_tool_multiblast_desc) {
+                    startActivity(Intent(this, MultiBlastActivity::class.java))
+                },
+                Tool("⇄", R.string.workbench_tool_pcap, R.string.workbench_tool_pcap_desc) {
+                    startActivity(Intent(this, PcapConverterActivity::class.java))
+                }
+            ))
+        }
 
         emptySearchResult = text(getString(R.string.workbench_no_results), 14f, 0xFF9EADBD.toInt()).apply {
             gravity = Gravity.CENTER
