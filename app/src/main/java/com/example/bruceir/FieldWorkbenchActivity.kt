@@ -449,7 +449,7 @@ class FieldWorkbenchActivity : AppCompatActivity() {
         addSectionTools(root, advancedTools)
 
         // CATEGORY 8: TESTOWE / BETA (Kod: 9876)
-        if (mode == AppProfileManager.ProfileMode.FULL || mode == AppProfileManager.ProfileMode.BETA) {
+        if (mode == AppProfileManager.ProfileMode.BETA) {
             addSectionHeader(root, "🧪 TESTOWE / BETA (Kod: 9876)")
             addSectionTools(root, listOf(
                 Tool("📺", R.string.workbench_tool_ble_tv_remote, R.string.workbench_tool_ble_tv_remote_desc) {

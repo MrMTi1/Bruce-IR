@@ -153,9 +153,7 @@ object AppProfileManager {
         ProfileMode.BETA -> true
         ProfileMode.FULL_NO_ELEC -> group != ModuleGroup.ELECTRICIAN
         ProfileMode.ELEC_ONLY -> group == ModuleGroup.ELECTRICIAN || group == ModuleGroup.CORE
-        ProfileMode.IR_ONLY -> group == ModuleGroup.IR ||
-            group == ModuleGroup.CORE ||
-            group == ModuleGroup.BRUCE
+        ProfileMode.IR_ONLY -> group == ModuleGroup.IR || group == ModuleGroup.CORE
     }
 
     /**
