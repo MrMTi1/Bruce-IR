@@ -729,7 +729,11 @@ class RemoteConsoleActivity : AppCompatActivity() {
             completedCommand == MENU_COMMAND && !menuResponseRendered -> {
                 val menuJson = extractMenuJson(output)
                 if (menuJson == null || !showBruceMenu(menuJson)) {
-                    if (waitingForSelectionRefresh &&
+                    if (output.isNotBlank()) {
+                        menuResponseRendered = true
+                        bruceMenu.text = output.removeSuffix("# ").trimEnd('\r', '\n')
+                        setConnectionState(true, "Connected to Bruce")
+                    } else if (waitingForSelectionRefresh &&
                         menuRefreshAttempts < MAX_MENU_REFRESH_ATTEMPTS
                     ) {
                         menuRefreshAttempts++
