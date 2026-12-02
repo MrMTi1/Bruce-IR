@@ -475,6 +475,9 @@ class FieldWorkbenchActivity : AppCompatActivity() {
                 },
                 Tool("⇄", R.string.workbench_tool_pcap, R.string.workbench_tool_pcap_desc) {
                     startActivity(Intent(this, PcapConverterActivity::class.java))
+                },
+                Tool("🔐", R.string.workbench_tool_wpa_cracker, R.string.workbench_tool_wpa_cracker_desc) {
+                    startActivity(Intent(this, MainActivity::class.java).putExtra("ACTION", "OPEN_WPA_CRACKER"))
                 }
             ))
         }

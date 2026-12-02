@@ -567,6 +567,8 @@
     <string name="workbench_tool_recovery_desc">Linux Single User and Windows Utilman password recovery guides with Bad BLE support</string>
     <string name="workbench_tool_debug">🐛 BLE Live Debug Console &amp; Sniffer</string>
     <string name="workbench_tool_debug_desc">Live serial stream, connection status and packet sniffer buffer from LilyGO</string>
+    <string name="workbench_tool_wpa_cracker">WPA Cracker (.hc22000)</string>
+    <string name="workbench_tool_wpa_cracker_desc">Crack WPA/WPA2 passwords from .hc22000 files with offline wordlists and rules on phone</string>
     <string name="workbench_tool_file_hub">Web File Hub &amp; Storage</string>
     <string name="workbench_tool_file_hub_desc">Bi-directional phone storage file manager and HTTP server</string>
     <string name="workbench_tool_profile_code">Change App Profile &amp; Code</string>
