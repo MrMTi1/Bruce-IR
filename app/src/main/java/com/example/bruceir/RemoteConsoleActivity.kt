@@ -737,33 +737,15 @@ class RemoteConsoleActivity : AppCompatActivity() {
             }
         }
         when {
-            completedCommand == MENU_COMMAND && !menuResponseRendered -> {
+            completedCommand == MENU_COMMAND -> {
                 val menuJson = extractMenuJson(output)
-                if (menuJson == null || !showBruceMenu(menuJson)) {
-                    if (output.isNotBlank()) {
-                        menuResponseRendered = true
-                        bruceMenu.text = output.removeSuffix("# ").trimEnd('\r', '\n')
-                        setConnectionState(true, "Connected to Bruce")
-                    } else if (waitingForSelectionRefresh &&
-                        menuRefreshAttempts < MAX_MENU_REFRESH_ATTEMPTS
-                    ) {
-                        menuRefreshAttempts++
-                        if (bruceMenu.text.isBlank()) bruceMenu.text = "Loading Bruce menu and results..."
-                        setConnectionState(true, "Waiting for Bruce menu and results…")
-                        scheduleMenuRefresh(MENU_REFRESH_INTERVAL_MS)
-                    } else if (invalidMenuRetryAttempts < MAX_INVALID_MENU_RETRIES) {
-                        invalidMenuRetryAttempts++
-                        setConnectionState(
-                            true,
-                            "Menu response was incomplete; retrying (${invalidMenuRetryAttempts}/$MAX_INVALID_MENU_RETRIES)…"
-                        )
-                        scheduleInvalidMenuRetry()
-                    } else {
-                        waitingForSelectionRefresh = false
-                        showInvalidMenuResponse(output)
-                    }
+                if (menuJson != null && showBruceMenu(menuJson)) {
+                    menuResponseRendered = true
                 } else {
                     menuResponseRendered = true
+                    val clean = output.removeSuffix("# ").trimEnd('\r', '\n')
+                    bruceMenu.text = clean.ifBlank { "Connected to Bruce (Ready)" }
+                    setConnectionState(true, "Connected to Bruce")
                 }
             }
             completedCommand?.startsWith("nav ") == true -> {
