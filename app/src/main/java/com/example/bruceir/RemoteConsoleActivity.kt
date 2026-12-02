@@ -1008,6 +1008,7 @@ class RemoteConsoleActivity : AppCompatActivity() {
         selectionMenuBaseline = null
         menuRefreshAttempts = 0
         invalidMenuRetryAttempts = 0
+        menuResponseRendered = false
         commandQueue.removeIf { it == MENU_COMMAND }
         commandQueue.addFirst(MENU_COMMAND)
         bruceMenu.text = "Loading Bruce menu and results..."
