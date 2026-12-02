@@ -264,7 +264,7 @@ class RemoteConsoleActivity : AppCompatActivity() {
                 runOnUiThread { setConnectionState(false, "Could not enable BLE notifications.") }
                 return
             }
-            if (gatt.requestMtu(DESIRED_BLE_MTU)) return
+            gatt.requestMtu(DESIRED_BLE_MTU)
             enableNotifications(gatt, characteristic)
         }
 
