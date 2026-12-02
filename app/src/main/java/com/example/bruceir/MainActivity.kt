@@ -511,6 +511,7 @@ class MainActivity : AppCompatActivity() {
             }
             "LIVE_CAPTURE_BLE" -> chooseCaptureFolder(IrCaptureTransport.BLE)
             "LIVE_CAPTURE_WIFI" -> chooseCaptureFolder(IrCaptureTransport.WIFI)
+            "OPEN_WPA_CRACKER" -> showWpaCrackerDialog()
             "EXPORT_IR_BACKUP" -> exportLauncher.launch("BruceIR_Backup.json")
             "IMPORT_IR_BACKUP" -> importFullDbLauncher.launch("application/json")
         }
