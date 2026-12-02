@@ -14,7 +14,6 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.ScanCallback
-import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Intent
@@ -192,8 +191,21 @@ class RemoteConsoleActivity : AppCompatActivity() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             runOnUiThread {
                 if (!isScanning) return@runOnUiThread
-                stopScan()
-                connectToDevice(result.device)
+                val device = result.device
+                val name = device.name.orEmpty()
+                val uuids = result.scanRecord?.serviceUuids
+
+                val isMatch = name.contains("Bruc", ignoreCase = true) ||
+                        name.contains("LilyGo", ignoreCase = true) ||
+                        name.contains("Bruce", ignoreCase = true) ||
+                        name.contains("Smart TV", ignoreCase = true) ||
+                        name.contains("Remote", ignoreCase = true) ||
+                        uuids?.any { it.uuid == SERVICE_UUID } == true
+
+                if (isMatch) {
+                    stopScan()
+                    connectToDevice(device)
+                }
             }
         }
 
@@ -415,9 +427,8 @@ class RemoteConsoleActivity : AppCompatActivity() {
             return
         }
         try {
-            val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(SERVICE_UUID)).build()
             val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
-            scanner.startScan(listOf(filter), settings, scanCallback)
+            scanner.startScan(null, settings, scanCallback)
             isScanning = true
             setConnectionState(false, "Looking for Bruce BLE…")
             handler.postDelayed(scanTimeout, SCAN_TIMEOUT_MS)
