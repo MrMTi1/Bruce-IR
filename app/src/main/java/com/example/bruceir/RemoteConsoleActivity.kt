@@ -260,20 +260,20 @@ class RemoteConsoleActivity : AppCompatActivity() {
         private fun enableNotifications(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
             val descriptor = characteristic.getDescriptor(CCCD_UUID)
             if (descriptor == null) {
-                runOnUiThread { setConnectionState(false, "Bruce BLE notification descriptor not found.") }
+                runOnUiThread {
+                    isReady = true
+                    setConnectionState(true, "Connected to Bruce")
+                    enqueueCommand(MENU_COMMAND)
+                }
                 return
             }
-            val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
             } else {
                 @Suppress("DEPRECATION")
                 descriptor.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
                 @Suppress("DEPRECATION")
-                if (gatt.writeDescriptor(descriptor)) BluetoothStatusCodes.SUCCESS
-                else BluetoothStatusCodes.ERROR_UNKNOWN
-            }
-            if (result != BluetoothStatusCodes.SUCCESS) {
-                runOnUiThread { setConnectionState(false, "Could not subscribe to Bruce output.") }
+                gatt.writeDescriptor(descriptor)
             }
         }
 
@@ -284,13 +284,9 @@ class RemoteConsoleActivity : AppCompatActivity() {
         ) {
             if (descriptor.uuid != CCCD_UUID) return
             runOnUiThread {
-                if (status == BluetoothGatt.GATT_SUCCESS) {
-                    isReady = true
-                    setConnectionState(true, "Connected; loading Bruce menu…")
-                    enqueueCommand(MENU_COMMAND)
-                } else {
-                    setConnectionState(false, "Could not subscribe to Bruce output ($status).")
-                }
+                isReady = true
+                setConnectionState(true, "Connected; loading Bruce menu…")
+                enqueueCommand(MENU_COMMAND)
             }
         }
 
@@ -605,7 +601,7 @@ class RemoteConsoleActivity : AppCompatActivity() {
             if (!bleUploadSending && textBuffer.endsWith("# ")) onCommandPrompt()
         }
 
-        if (newTextArrived && currentCommand != MENU_COMMAND) {
+        if (newTextArrived) {
             val liveText = commandOutput.toString(StandardCharsets.UTF_8.name())
             runOnUiThread {
                 bruceMenu.text = liveText
