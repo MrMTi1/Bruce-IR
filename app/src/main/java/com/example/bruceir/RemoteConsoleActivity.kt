@@ -748,7 +748,7 @@ class RemoteConsoleActivity : AppCompatActivity() {
                         menuRefreshAttempts < MAX_MENU_REFRESH_ATTEMPTS
                     ) {
                         menuRefreshAttempts++
-                        bruceMenu.text = "Loading Bruce menu and results..."
+                        if (bruceMenu.text.isBlank()) bruceMenu.text = "Loading Bruce menu and results..."
                         setConnectionState(true, "Waiting for Bruce menu and results…")
                         scheduleMenuRefresh(MENU_REFRESH_INTERVAL_MS)
                     } else if (invalidMenuRetryAttempts < MAX_INVALID_MENU_RETRIES) {
@@ -885,7 +885,7 @@ class RemoteConsoleActivity : AppCompatActivity() {
                     menuRefreshAttempts++
                     if (menuRefreshAttempts < MAX_MENU_REFRESH_ATTEMPTS) {
                         scheduleMenuRefresh(MENU_REFRESH_INTERVAL_MS)
-                        bruceMenu.text = "Loading Bruce menu and results..."
+                        if (bruceMenu.text.isBlank()) bruceMenu.text = "Loading Bruce menu and results..."
                         setConnectionState(true, "Waiting for Bruce menu and results…")
                         return true
                     } else {
@@ -1011,7 +1011,7 @@ class RemoteConsoleActivity : AppCompatActivity() {
         menuResponseRendered = false
         commandQueue.removeIf { it == MENU_COMMAND }
         commandQueue.addFirst(MENU_COMMAND)
-        bruceMenu.text = "Loading Bruce menu and results..."
+        if (bruceMenu.text.isBlank()) bruceMenu.text = "Loading Bruce menu and results..."
         setConnectionState(true, "Refreshing Bruce menu and results…")
         beginNextCommand()
     }
