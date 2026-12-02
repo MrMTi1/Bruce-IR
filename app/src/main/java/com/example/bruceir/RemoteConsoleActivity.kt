@@ -601,7 +601,7 @@ class RemoteConsoleActivity : AppCompatActivity() {
             if (!bleUploadSending && textBuffer.endsWith("# ")) onCommandPrompt()
         }
 
-        if (newTextArrived) {
+        if (newTextArrived && currentCommand != MENU_COMMAND) {
             val liveText = commandOutput.toString(StandardCharsets.UTF_8.name())
             runOnUiThread {
                 bruceMenu.text = liveText
