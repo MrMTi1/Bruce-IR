@@ -14,6 +14,7 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Intent
@@ -191,21 +192,8 @@ class RemoteConsoleActivity : AppCompatActivity() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             runOnUiThread {
                 if (!isScanning) return@runOnUiThread
-                val device = result.device
-                val name = device.name.orEmpty()
-                val uuids = result.scanRecord?.serviceUuids
-
-                val isMatch = name.contains("Bruc", ignoreCase = true) ||
-                        name.contains("LilyGo", ignoreCase = true) ||
-                        name.contains("Bruce", ignoreCase = true) ||
-                        name.contains("Smart TV", ignoreCase = true) ||
-                        name.contains("Remote", ignoreCase = true) ||
-                        uuids?.any { it.uuid == SERVICE_UUID } == true
-
-                if (isMatch) {
-                    stopScan()
-                    connectToDevice(device)
-                }
+                stopScan()
+                connectToDevice(result.device)
             }
         }
 
@@ -264,7 +252,7 @@ class RemoteConsoleActivity : AppCompatActivity() {
                 runOnUiThread { setConnectionState(false, "Could not enable BLE notifications.") }
                 return
             }
-            gatt.requestMtu(DESIRED_BLE_MTU)
+            if (gatt.requestMtu(DESIRED_BLE_MTU)) return
             enableNotifications(gatt, characteristic)
         }
 
@@ -272,20 +260,20 @@ class RemoteConsoleActivity : AppCompatActivity() {
         private fun enableNotifications(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
             val descriptor = characteristic.getDescriptor(CCCD_UUID)
             if (descriptor == null) {
-                runOnUiThread {
-                    isReady = true
-                    setConnectionState(true, "Connected to Bruce")
-                    enqueueCommand(MENU_COMMAND)
-                }
+                runOnUiThread { setConnectionState(false, "Bruce BLE notification descriptor not found.") }
                 return
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
             } else {
                 @Suppress("DEPRECATION")
                 descriptor.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
                 @Suppress("DEPRECATION")
-                gatt.writeDescriptor(descriptor)
+                if (gatt.writeDescriptor(descriptor)) BluetoothStatusCodes.SUCCESS
+                else BluetoothStatusCodes.ERROR_UNKNOWN
+            }
+            if (result != BluetoothStatusCodes.SUCCESS) {
+                runOnUiThread { setConnectionState(false, "Could not subscribe to Bruce output.") }
             }
         }
 
@@ -296,14 +284,13 @@ class RemoteConsoleActivity : AppCompatActivity() {
         ) {
             if (descriptor.uuid != CCCD_UUID) return
             runOnUiThread {
-                isReady = true
-                setConnectionState(true, "Connected; starting GUI screen mirror…")
-                waitingForSelectionRefresh = false
-                mirrorWireBuffer.reset()
-                screenMirrorActive = true
-                screenMirrorView.updateScreen(byteArrayOf())
-                setScreenMirrorVisible(true)
-                enqueueCommand("display start")
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    isReady = true
+                    setConnectionState(true, "Connected; loading Bruce menu…")
+                    enqueueCommand(MENU_COMMAND)
+                } else {
+                    setConnectionState(false, "Could not subscribe to Bruce output ($status).")
+                }
             }
         }
 
@@ -432,8 +419,9 @@ class RemoteConsoleActivity : AppCompatActivity() {
             return
         }
         try {
+            val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(SERVICE_UUID)).build()
             val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
-            scanner.startScan(null, settings, scanCallback)
+            scanner.startScan(listOf(filter), settings, scanCallback)
             isScanning = true
             setConnectionState(false, "Looking for Bruce BLE…")
             handler.postDelayed(scanTimeout, SCAN_TIMEOUT_MS)
@@ -595,13 +583,11 @@ class RemoteConsoleActivity : AppCompatActivity() {
     }
 
     private fun processTextOutput(bytes: ByteArray) {
-        var newTextArrived = false
         bytes.forEach { byte ->
             val value = byte.toInt() and 0xFF
             val character = value.toChar()
             textBuffer.append(character)
             commandOutput.write(value)
-            newTextArrived = true
             if (textBuffer.length > MAX_TEXT_BUFFER) textBuffer.delete(0, textBuffer.length - MAX_TEXT_BUFFER)
             if (commandOutput.size() > MAX_COMMAND_OUTPUT * 2) {
                 val retained = commandOutput.toByteArray().takeLast(MAX_COMMAND_OUTPUT).toByteArray()
@@ -615,16 +601,6 @@ class RemoteConsoleActivity : AppCompatActivity() {
                 queueBleUploadPayload()
             }
             if (!bleUploadSending && textBuffer.endsWith("# ")) onCommandPrompt()
-        }
-
-        if (newTextArrived) {
-            val liveText = commandOutput.toString(StandardCharsets.UTF_8.name())
-                .removeSuffix("# ")
-                .trimEnd('\r', '\n')
-            runOnUiThread {
-                bruceMenu.text = liveText.ifBlank { "Connected to Bruce (Ready)" }
-                menuScroll.post { menuScroll.fullScroll(android.view.View.FOCUS_DOWN) }
-            }
         }
     }
 
@@ -744,15 +720,29 @@ class RemoteConsoleActivity : AppCompatActivity() {
             }
         }
         when {
-            completedCommand == MENU_COMMAND -> {
+            completedCommand == MENU_COMMAND && !menuResponseRendered -> {
                 val menuJson = extractMenuJson(output)
-                if (menuJson != null && showBruceMenu(menuJson)) {
-                    menuResponseRendered = true
+                if (menuJson == null || !showBruceMenu(menuJson)) {
+                    if (waitingForSelectionRefresh &&
+                        menuRefreshAttempts < MAX_MENU_REFRESH_ATTEMPTS
+                    ) {
+                        menuRefreshAttempts++
+                        bruceMenu.text = "Loading Bruce menu and results..."
+                        setConnectionState(true, "Waiting for Bruce menu and results…")
+                        scheduleMenuRefresh(MENU_REFRESH_INTERVAL_MS)
+                    } else if (invalidMenuRetryAttempts < MAX_INVALID_MENU_RETRIES) {
+                        invalidMenuRetryAttempts++
+                        setConnectionState(
+                            true,
+                            "Menu response was incomplete; retrying (${invalidMenuRetryAttempts}/$MAX_INVALID_MENU_RETRIES)…"
+                        )
+                        scheduleInvalidMenuRetry()
+                    } else {
+                        waitingForSelectionRefresh = false
+                        showInvalidMenuResponse(output)
+                    }
                 } else {
                     menuResponseRendered = true
-                    val clean = output.removeSuffix("# ").trimEnd('\r', '\n')
-                    bruceMenu.text = clean.ifBlank { "Connected to Bruce (Ready)" }
-                    setConnectionState(true, "Connected to Bruce")
                 }
             }
             completedCommand?.startsWith("nav ") == true -> {
@@ -874,7 +864,7 @@ class RemoteConsoleActivity : AppCompatActivity() {
                     menuRefreshAttempts++
                     if (menuRefreshAttempts < MAX_MENU_REFRESH_ATTEMPTS) {
                         scheduleMenuRefresh(MENU_REFRESH_INTERVAL_MS)
-                        if (bruceMenu.text.isBlank()) bruceMenu.text = "Loading Bruce menu and results..."
+                        bruceMenu.text = "Loading Bruce menu and results..."
                         setConnectionState(true, "Waiting for Bruce menu and results…")
                         return true
                     } else {
@@ -997,10 +987,9 @@ class RemoteConsoleActivity : AppCompatActivity() {
         selectionMenuBaseline = null
         menuRefreshAttempts = 0
         invalidMenuRetryAttempts = 0
-        menuResponseRendered = false
         commandQueue.removeIf { it == MENU_COMMAND }
         commandQueue.addFirst(MENU_COMMAND)
-        if (bruceMenu.text.isBlank()) bruceMenu.text = "Loading Bruce menu and results..."
+        bruceMenu.text = "Loading Bruce menu and results..."
         setConnectionState(true, "Refreshing Bruce menu and results…")
         beginNextCommand()
     }

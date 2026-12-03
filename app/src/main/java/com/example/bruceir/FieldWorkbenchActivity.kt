@@ -361,7 +361,7 @@ class FieldWorkbenchActivity : AppCompatActivity() {
                     startActivity(Intent(this, WifiRadarActivity::class.java))
                 },
                 Tool("⚡", R.string.workbench_tool_console, R.string.workbench_tool_console_desc) {
-                    startActivity(Intent(this, BruceControlCenterActivity::class.java))
+                    startActivity(Intent(this, RemoteConsoleActivity::class.java))
                 }
             ))
         }
@@ -390,7 +390,7 @@ class FieldWorkbenchActivity : AppCompatActivity() {
             addSectionHeader(root, "💻 KONSOLA I SPRZĘT (BRUCE)")
             val bruceTools = mutableListOf(
                 Tool("⌘", R.string.workbench_tool_console, R.string.workbench_tool_console_desc) {
-                    startActivity(Intent(this, BruceControlCenterActivity::class.java))
+                    startActivity(Intent(this, RemoteConsoleActivity::class.java))
                 },
                 Tool("↗", R.string.workbench_tool_web, R.string.workbench_tool_web_desc) {
                     startActivity(Intent(this, BruceWebActivity::class.java))
