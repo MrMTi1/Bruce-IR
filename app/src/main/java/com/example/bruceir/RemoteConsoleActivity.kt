@@ -347,6 +347,20 @@ class RemoteConsoleActivity : AppCompatActivity() {
         setupNavButton(R.id.btnNavBack, "esc")
         setupNavButton(R.id.btnNavNext, "next")
 
+        val keyboardPanel = findViewById<View>(R.id.keyboardPanel)
+        val etConsoleInput = findViewById<EditText>(R.id.etConsoleInput)
+        findViewById<View>(R.id.btnToggleKeyboard).setOnClickListener {
+            keyboardPanel.visibility = if (keyboardPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+        findViewById<View>(R.id.btnSendConsoleInput).setOnClickListener {
+            val text = etConsoleInput.text.toString().trim()
+            if (text.isNotEmpty()) {
+                enqueueCommand(text)
+                etConsoleInput.text.clear()
+                Toast.makeText(this, "Wysłano: $text", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         setConnectionState(false, "Connect to Bruce BLE; Wi-Fi is not used.")
         startScan()
 
