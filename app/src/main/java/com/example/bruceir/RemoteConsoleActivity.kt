@@ -612,10 +612,12 @@ class RemoteConsoleActivity : AppCompatActivity() {
             if (!bleUploadSending && textBuffer.endsWith("# ")) onCommandPrompt()
         }
 
-        if (newTextArrived && currentCommand != MENU_COMMAND) {
+        if (newTextArrived) {
             val liveText = commandOutput.toString(StandardCharsets.UTF_8.name())
+                .removeSuffix("# ")
+                .trimEnd('\r', '\n')
             runOnUiThread {
-                bruceMenu.text = liveText
+                bruceMenu.text = liveText.ifBlank { "Connected to Bruce (Ready)" }
                 menuScroll.post { menuScroll.fullScroll(android.view.View.FOCUS_DOWN) }
             }
         }
