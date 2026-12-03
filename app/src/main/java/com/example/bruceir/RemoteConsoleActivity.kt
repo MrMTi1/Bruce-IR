@@ -621,10 +621,16 @@ class RemoteConsoleActivity : AppCompatActivity() {
 
         if (newTextArrived) {
             val liveText = commandOutput.toString(StandardCharsets.UTF_8.name())
+            val menuJson = extractMenuJson(liveText)
             runOnUiThread {
-                if (liveText.isNotBlank()) {
-                    bruceMenu.text = liveText.removeSuffix("# ").trimEnd('\r', '\n')
-                    menuScroll.post { menuScroll.fullScroll(android.view.View.FOCUS_DOWN) }
+                if (menuJson != null && showBruceMenu(menuJson)) {
+                    // Handled by showBruceMenu
+                } else {
+                    val clean = liveText.removeSuffix("# ").trimEnd('\r', '\n')
+                    if (clean.isNotBlank() && !clean.contains("menu_title")) {
+                        bruceMenu.text = clean
+                        menuScroll.post { menuScroll.fullScroll(android.view.View.FOCUS_DOWN) }
+                    }
                 }
             }
         }
