@@ -95,6 +95,11 @@
             android:screenOrientation="portrait" />
 
         <activity
+            android:name=".BruceControlCenterActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
             android:name=".BruceBleConsoleActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
