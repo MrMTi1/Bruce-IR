@@ -190,10 +190,10 @@
             android:textSize="11sp" />
     </LinearLayout>
 
-    <!-- D-Pad Navigation Group (Properly spaced with Left, Right, Up, Down, Center) -->
+    <!-- D-Pad Navigation Group with Clear Text Labels (BACK, NEXT, UP, DOWN, OK) -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/dpad"
-        android:layout_width="300dp"
+        android:layout_width="320dp"
         android:layout_height="240dp"
         android:layout_marginBottom="16dp"
         app:layout_constraintBottom_toBottomOf="parent"
@@ -201,74 +201,81 @@
         app:layout_constraintStart_toStartOf="parent">
 
         <!-- Center OK Button -->
-        <ImageButton
+        <Button
             android:id="@+id/btnNavSel"
             android:layout_width="76dp"
-            android:layout_height="76dp"
-            android:background="@drawable/glass_button_green_bg"
-            android:scaleType="centerInside"
-            android:src="@android:drawable/checkbox_on_background"
+            android:layout_height="64dp"
+            android:backgroundTint="#43C59E"
+            android:text="OK"
+            android:textColor="@color/black"
+            android:textStyle="bold"
+            android:textSize="15sp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:tint="@color/white"
             android:contentDescription="Select" />
 
         <!-- Up -->
-        <ImageButton
+        <Button
             android:id="@+id/btnNavUp"
-            android:layout_width="64dp"
-            android:layout_height="56dp"
-            android:layout_marginBottom="8dp"
-            android:background="@drawable/glass_button_bg"
-            android:src="@android:drawable/arrow_up_float"
+            android:layout_width="76dp"
+            android:layout_height="52dp"
+            android:layout_marginBottom="6dp"
+            android:backgroundTint="#283545"
+            android:text="▲"
+            android:textColor="@color/white"
+            android:textSize="16sp"
             app:layout_constraintBottom_toTopOf="@+id/btnNavSel"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:tint="@color/white"
             android:contentDescription="Up" />
 
         <!-- Down -->
-        <ImageButton
+        <Button
             android:id="@+id/btnNavDown"
-            android:layout_width="64dp"
-            android:layout_height="56dp"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/glass_button_bg"
-            android:src="@android:drawable/arrow_down_float"
+            android:layout_width="76dp"
+            android:layout_height="52dp"
+            android:layout_marginTop="6dp"
+            android:backgroundTint="#283545"
+            android:text="▼"
+            android:textColor="@color/white"
+            android:textSize="16sp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/btnNavSel"
-            app:tint="@color/white"
             android:contentDescription="Down" />
 
         <!-- Left / Back -->
-        <ImageButton
+        <Button
             android:id="@+id/btnNavBack"
-            android:layout_width="64dp"
-            android:layout_height="56dp"
-            android:layout_marginEnd="12dp"
-            android:background="@drawable/glass_button_red_bg"
-            android:src="@android:drawable/ic_menu_revert"
+            android:layout_width="76dp"
+            android:layout_height="64dp"
+            android:layout_marginEnd="10dp"
+            android:backgroundTint="#E53935"
+            android:text="BACK"
+            android:textColor="@color/white"
+            android:textStyle="bold"
+            android:textSize="11sp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toStartOf="@+id/btnNavSel"
             app:layout_constraintTop_toTopOf="parent"
-            app:tint="@color/white"
             android:contentDescription="Back" />
 
         <!-- Right / Next -->
-        <ImageButton
+        <Button
             android:id="@+id/btnNavNext"
-            android:layout_width="64dp"
-            android:layout_height="56dp"
-            android:layout_marginStart="12dp"
-            android:background="@drawable/glass_button_bg"
-            android:src="@android:drawable/ic_media_next"
+            android:layout_width="76dp"
+            android:layout_height="64dp"
+            android:layout_marginStart="10dp"
+            android:backgroundTint="#283545"
+            android:text="NEXT"
+            android:textColor="@color/white"
+            android:textStyle="bold"
+            android:textSize="11sp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toEndOf="@+id/btnNavSel"
             app:layout_constraintTop_toTopOf="parent"
-            app:tint="@color/white"
             android:contentDescription="Next" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>

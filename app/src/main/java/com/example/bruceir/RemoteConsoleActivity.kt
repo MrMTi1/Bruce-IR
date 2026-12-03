@@ -372,8 +372,8 @@ class RemoteConsoleActivity : AppCompatActivity() {
     }
 
     private fun setupNavButton(id: Int, action: String) {
-        val button = findViewById<ImageButton>(id)
-        button.setOnClickListener { view ->
+        val button = findViewById<View>(id)
+        button?.setOnClickListener { view ->
             animateNavButton(view)
             cancelInactiveMenuRefresh()
             if (isReady) {
