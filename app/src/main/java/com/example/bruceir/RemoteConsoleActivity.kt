@@ -597,11 +597,13 @@ class RemoteConsoleActivity : AppCompatActivity() {
     }
 
     private fun processTextOutput(bytes: ByteArray) {
+        var newTextArrived = false
         bytes.forEach { byte ->
             val value = byte.toInt() and 0xFF
             val character = value.toChar()
             textBuffer.append(character)
             commandOutput.write(value)
+            newTextArrived = true
             if (textBuffer.length > MAX_TEXT_BUFFER) textBuffer.delete(0, textBuffer.length - MAX_TEXT_BUFFER)
             if (commandOutput.size() > MAX_COMMAND_OUTPUT * 2) {
                 val retained = commandOutput.toByteArray().takeLast(MAX_COMMAND_OUTPUT).toByteArray()
@@ -615,6 +617,16 @@ class RemoteConsoleActivity : AppCompatActivity() {
                 queueBleUploadPayload()
             }
             if (!bleUploadSending && textBuffer.endsWith("# ")) onCommandPrompt()
+        }
+
+        if (newTextArrived) {
+            val liveText = commandOutput.toString(StandardCharsets.UTF_8.name())
+            runOnUiThread {
+                if (liveText.isNotBlank()) {
+                    bruceMenu.text = liveText.removeSuffix("# ").trimEnd('\r', '\n')
+                    menuScroll.post { menuScroll.fullScroll(android.view.View.FOCUS_DOWN) }
+                }
+            }
         }
     }
 
