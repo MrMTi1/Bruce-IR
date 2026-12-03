@@ -297,8 +297,13 @@ class RemoteConsoleActivity : AppCompatActivity() {
             if (descriptor.uuid != CCCD_UUID) return
             runOnUiThread {
                 isReady = true
-                setConnectionState(true, "Connected; loading Bruce menu…")
-                enqueueCommand(MENU_COMMAND)
+                setConnectionState(true, "Connected; starting GUI screen mirror…")
+                waitingForSelectionRefresh = false
+                mirrorWireBuffer.reset()
+                screenMirrorActive = true
+                screenMirrorView.updateScreen(byteArrayOf())
+                setScreenMirrorVisible(true)
+                enqueueCommand("display start")
             }
         }
 
