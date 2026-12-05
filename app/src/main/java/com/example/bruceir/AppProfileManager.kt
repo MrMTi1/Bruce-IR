@@ -82,7 +82,7 @@ object AppProfileManager {
         "2222", "NOELEC" -> ProfileMode.FULL_NO_ELEC
         "3333", "IR" -> ProfileMode.IR_ONLY
         "7777", "FULL", "ADMIN" -> ProfileMode.FULL
-        "9876", "BETA", "TEST" -> ProfileMode.BETA
+        "9876", "8765", "BETA", "TEST" -> ProfileMode.BETA
         else -> null
     }
 
